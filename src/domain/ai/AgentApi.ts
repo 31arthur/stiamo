@@ -263,10 +263,48 @@ export interface ActionItem {
   contact: string | null
   source: string
   daysLate?: number
+  /** How many times it has been pushed to another day, plus the days it has been overdue. */
+  carried?: number
   notes?: string | null
   /** For a message to send to someone: opens their WhatsApp chat with the text written. */
   whatsapp?: string
   draft?: string
+}
+
+/** What a day can hold: the work left to do against the time left in it. */
+export interface DayCapacity {
+  plannedMinutes: number
+  freeMinutes: number
+  overBy: number
+  state: 'ok' | 'tight' | 'over'
+}
+
+export interface MustDo {
+  ref: string
+  title: string
+  workspace: string
+  state: 'open' | 'done' | 'dropped'
+}
+
+/** Today as it is kept: started or not, what must happen, closed or not. */
+export interface DayState {
+  day: string
+  startedAt: string | null
+  closedAt: string | null
+  mustDo: MustDo[]
+  summary: { done: number; mustDone: number; mustTotal: number; carried: number } | null
+  capacity: DayCapacity
+  limits: { mustDo: number; carry: number }
+}
+
+export interface DayReview {
+  days: number
+  grid: { day: string; started: boolean; closed: boolean; done: number; mustDone: number | null; mustTotal: number | null }[]
+  totals: { done: number; dropped: number; moved: number; snoozed: number }
+  started: number
+  closed: number
+  stuck: { ref: string; title: string; workspace: string; kind: string; carried: number }[]
+  stuckTotal: number
 }
 
 export interface ActionChange {
@@ -1270,6 +1308,14 @@ export interface AgentApi {
   undoDesk(undo: DeskStep[]): Promise<{ restored: number }>
   /** Every open action item across all workspaces. */
   actionItems(workspace?: string): Promise<{ today: string; total: number; items: ActionItem[] }>
+  day(): Promise<DayState>
+  startDay(mustDo: string[]): Promise<DayState>
+  closeDay(): Promise<DayState>
+  dayReview(days?: number): Promise<DayReview>
+  /** Gives an item to someone: cancelled here (undoable), and a message to check on it is kept. */
+  handOver(ref: string, to: string): Promise<ActionChange & { followUp: string }>
+  /** Finishes or drops many items in one change, undone as a whole. */
+  bulkClose(refs: string[], action: 'complete' | 'cancel'): Promise<{ done: number; changesetId: string | null }>
   actOnItem(ref: string, action: 'complete' | 'cancel' | 'reopen' | 'move' | 'snooze', to?: string): Promise<ActionChange>
   undoChange(changesetId: string): Promise<void>
   rapport(): Promise<RapportOverview>
