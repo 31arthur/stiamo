@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { AlertTriangle, Bot, CalendarClock, Clock, ListChecks, Mail, MessageCircle } from 'lucide-react'
+import { AlertTriangle, Bot, CalendarClock, Clock, Eraser, ListChecks, Mail, MessageCircle, Trash2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import type { DeskBot, DeskEntry, DeskGroup } from '@/domain/ai/AgentApi'
 import { WORKSPACES, isScope } from '@/domain/shared/workspace'
 import type { WorkspaceId } from '@/domain/shared/workspace'
 import { cn } from '@/lib/utils'
 import { ago } from '@/presentation/agents/format'
-import { useBotDesk, useBots } from '@/presentation/agents/useAgent'
+import { useBotDesk, useBots, useDeskEdits } from '@/presentation/agents/useAgent'
 import { EmptyState, PageHeader, Section } from '@/presentation/components/layout'
 import { ItemRow } from '@/presentation/components/ItemRow'
+import { useListKeys } from '@/presentation/components/listKeys'
 
 /** The four groups of a desk, in the order they are shown, with what each means. */
 const GROUPS: { id: DeskGroup; title: string; description: string; empty: string }[] = [
@@ -54,45 +56,76 @@ function BotButton({ bot, selected, onSelect }: { bot: DeskBot; selected: boolea
   )
 }
 
-function Line({ e }: { e: DeskEntry }) {
+/** What can be taken off a desk: what waits on you and the walking list. Schedules and failures are not lines to remove (failures are cleared as a group). */
+const removable = (e: DeskEntry) => e.group === 'waiting' || e.group === 'walking'
+
+function Line({ e, onRemove, rowProps, active }: { e: DeskEntry; onRemove?: () => void; rowProps: object; active: boolean }) {
   const kind = KIND[e.kind]
   const ws = e.workspace && isScope(e.workspace) && e.workspace !== 'all' ? (e.workspace as WorkspaceId) : undefined
   const parts = [e.state, e.source, e.since ? ago(e.since) : ''].filter(Boolean)
   return (
-    <ItemRow icon={kind.icon} workspace={ws} title={e.title} late={e.group === 'failed'} reason={[e.why, parts.join(' · ')].filter(Boolean).join(' — ')} />
+    <ItemRow
+      {...rowProps}
+      active={active}
+      icon={kind.icon}
+      workspace={ws}
+      title={e.title}
+      late={e.group === 'failed'}
+      reason={[e.why, parts.join(' · ')].filter(Boolean).join(' — ')}
+      menu={onRemove ? [{ label: 'Take off this desk', icon: <Trash2 />, onSelect: onRemove }] : []}
+    />
   )
 }
 
 function Desk({ id }: { id: string }) {
   const { data, isLoading, error } = useBotDesk(id)
+  const { remove, clear } = useDeskEdits(id)
+  const lines = GROUPS.flatMap((g) => data?.groups[g.id] ?? [])
+  const flat = lines.filter(removable)
+  const keys = useListKeys(flat, { x: (e) => remove.mutate({ kind: e.kind, id: e.id }) })
   if (isLoading) return <Spinner label="Looking at this bot" />
   if (error || !data) return <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm">{error instanceof Error ? error.message : 'This bot’s desk couldn’t be read.'}</p>
   return (
     <div className="grid gap-5">
       {GROUPS.map((g) => {
-        const lines = data.groups[g.id]
-        if (lines.length === 0 && g.id !== 'waiting') return null
+        const rows = data.groups[g.id]
+        if (rows.length === 0 && g.id !== 'waiting') return null
+        const clearable = g.id !== 'scheduled' && rows.length > 0
         return (
-          <Section key={g.id} title={`${g.title}${lines.length ? ` · ${lines.length}` : ''}`} description={g.description}>
-            {lines.length === 0 ? (
+          <Section
+            key={g.id}
+            title={`${g.title}${rows.length ? ` · ${rows.length}` : ''}`}
+            description={g.description}
+            bodyClassName="p-0"
+            actions={
+              clearable && (
+                <Button variant="ghost" size="xs" disabled={clear.isPending} onClick={() => clear.mutate(g.id)}>
+                  <Eraser /> Clear
+                </Button>
+              )
+            }
+          >
+            {rows.length === 0 ? (
               <p className="px-3.5 py-3 text-sm text-muted-foreground">{g.empty}</p>
             ) : (
               <div className="grid divide-y">
-                {lines.map((e) => (
-                  <Line key={`${e.kind}:${e.id}`} e={e} />
-                ))}
+                {rows.map((e) => {
+                  const i = flat.indexOf(e)
+                  return <Line key={`${e.kind}:${e.id}`} e={e} onRemove={removable(e) ? () => remove.mutate({ kind: e.kind, id: e.id }) : undefined} rowProps={i >= 0 ? keys.rowProps(i) : {}} active={i >= 0 && i === keys.active} />
+                })}
               </div>
             )}
           </Section>
         )
       })}
+      {flat.length > 0 && <p className="text-xs text-muted-foreground">Keys: j and k move, x takes the line off this desk. Everything can be undone from the message that appears.</p>}
     </div>
   )
 }
 
 /**
  * One desk per Telegram bot: what it is holding for you right now, from every place it lives (proposals, plans, mail alerts, Chittu's list, what it
- * will send by itself, what failed). Read only for now; clearing and teaching come next.
+ * will send by itself, what failed). Lines can be taken off and groups cleared, always with an undo; teaching the bot why comes next.
  */
 export function BotsPage() {
   const { data: bots, isLoading, error } = useBots()

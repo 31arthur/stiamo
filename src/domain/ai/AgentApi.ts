@@ -445,6 +445,16 @@ export interface DeskEntry {
   workspace: string
 }
 
+/** One step that puts back what a removal took off a desk. Opaque: it is sent back as it came. */
+export type DeskStep = Record<string, unknown>
+
+/** What a removal or a clear did, and how to undo it. */
+export interface DeskChange {
+  removed: number
+  title?: string
+  undo: DeskStep[]
+}
+
 /** A Telegram bot as the desk lists it: what it is for, and how much it holds. */
 export interface DeskBot {
   id: string
@@ -1253,6 +1263,11 @@ export interface AgentApi {
   bots(): Promise<DeskBot[]>
   /** What one bot holds, in its four groups. */
   botDesk(channelId: string): Promise<{ bot: DeskBot; groups: Record<DeskGroup, DeskEntry[]> }>
+  /** Takes one line off a bot's desk (closed where it lives, never the thing it was about). */
+  removeFromDesk(channelId: string, kind: DeskEntry['kind'], id: string): Promise<DeskChange>
+  /** Clears a group from a bot's desk. */
+  clearDesk(channelId: string, group: DeskGroup): Promise<DeskChange>
+  undoDesk(undo: DeskStep[]): Promise<{ restored: number }>
   /** Every open action item across all workspaces. */
   actionItems(workspace?: string): Promise<{ today: string; total: number; items: ActionItem[] }>
   actOnItem(ref: string, action: 'complete' | 'cancel' | 'reopen' | 'move' | 'snooze', to?: string): Promise<ActionChange>
