@@ -57,7 +57,7 @@ export function ActionItemsPage() {
     <>
       <PageHeader
         eyebrow={scope === 'all' ? 'All workspaces' : WORKSPACES[scope].name}
-        title="Action items"
+        title="To do"
         description={total === 0 ? 'Nothing is open.' : `${items.length} open ${items.length === 1 ? 'item' : 'items'}${waiting ? `, and ${waiting} waiting for your yes` : ''}. The same list Chittu walks you through on Telegram.`}
       />
       {(scope === 'sb' || scope === 'all') && items.some((i) => i.kind === 'mail') && (
@@ -115,7 +115,7 @@ export function ActionItemsPage() {
             <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
               {[['all', items.length] as const, ...kinds].map(([k, n]) => (
                 <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={cn('rounded-full border px-3 py-1 text-xs transition-colors', kind === k ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}>
-                  {k === 'all' ? 'All' : (KIND[k]?.label ?? k) + 's'} <span className="tabular-nums">{n}</span>
+                  {k === 'all' ? 'All' : k === 'mail' ? 'Mail' : (KIND[k]?.label ?? k) + 's'} <span className="tabular-nums">{n}</span>
                 </button>
               ))}
             </div>

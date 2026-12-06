@@ -22,7 +22,7 @@ export const SECTION_TITLES: Record<string, string> = {
   contacts: 'Contacts',
   insights: 'Insights',
   needs: 'Needs me',
-  actions: 'Action items',
+  actions: 'To do',
   rapport: 'Rapport',
   campaigns: 'Campaigns',
   setup: 'Setup and health',
