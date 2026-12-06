@@ -93,7 +93,7 @@ export function placesOf({ scope, api }: Context): Place[] {
           { section: 'insights', label: 'Insights' },
         ],
       },
-      { id: 'bots', label: 'Bots', home: 'setup', tabs: [{ section: 'setup', label: 'Setup and health' }, { section: 'agents', label: 'Developer', app: true }] },
+      { id: 'bots', label: 'Bots', home: 'bots', tabs: [{ section: 'bots', label: 'Desks' }, { section: 'setup', label: 'Setup and health' }, { section: 'agents', label: 'Developer', app: true }] },
     )
   }
   return places
