@@ -67,6 +67,7 @@ export function placesOf({ scope, api }: Context): Place[] {
         { section: 'tasks', label: 'Tasks' },
         { section: 'follow-ups', label: 'Follow-ups' },
         { section: 'meetings', label: 'Meetings' },
+        ...(api ? [{ section: 'review', label: 'The week' }] : []),
       ],
     },
     {

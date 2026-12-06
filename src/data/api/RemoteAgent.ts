@@ -1,4 +1,4 @@
-import type { Campaign, CampaignDetail, CampaignInput, CampaignState, LinkPreview, RapportAdvice, RapportDetail, ActionChange, ActionItem, DeskBot, DeskChange, DeskStep, DeskEntry, DeskGroup, RapportOverview, AgentApi, AgentFlow, AgentSummary, FlowCatalogNode, FlowConnections, FlowNode, FlowProgress, FlowTemplate, AvailabilityRule, ChannelRole, Conversation, ConversationSummary, ConversationTurn, DayPlan, DayPlanSchedule, DayPlanSettings, Delivery, EnvVariable, Health, WaitingProposal, InsightDigest, Insights, MailWatch, ReminderSettings, Theme, NewsSort, NewsStory, ListenStatus, AttentionEvent, AttentionItem, Sweep, UsagePage, UsageSummary, FeedbackSuggestion, Execution, ExecutionDetail, PromptPreview, SafeSenders, AgentDetail, AgentSettings, AgentStats, ReviewItem, RunDetail, RunPage, Workflow, WorkflowConfig, WorkflowRun, Channel, ChatReply, DecisionQuestion, DecisionResult, PromptPackage, PromptSettings, WhatsAppConnection } from '@/domain/ai/AgentApi'
+import type { Campaign, CampaignDetail, CampaignInput, CampaignState, LinkPreview, RapportAdvice, RapportDetail, ActionChange, ActionItem, DayReview, DayState, DeskBot, DeskChange, DeskStep, DeskEntry, DeskGroup, RapportOverview, AgentApi, AgentFlow, AgentSummary, FlowCatalogNode, FlowConnections, FlowNode, FlowProgress, FlowTemplate, AvailabilityRule, ChannelRole, Conversation, ConversationSummary, ConversationTurn, DayPlan, DayPlanSchedule, DayPlanSettings, Delivery, EnvVariable, Health, WaitingProposal, InsightDigest, Insights, MailWatch, ReminderSettings, Theme, NewsSort, NewsStory, ListenStatus, AttentionEvent, AttentionItem, Sweep, UsagePage, UsageSummary, FeedbackSuggestion, Execution, ExecutionDetail, PromptPreview, SafeSenders, AgentDetail, AgentSettings, AgentStats, ReviewItem, RunDetail, RunPage, Workflow, WorkflowConfig, WorkflowRun, Channel, ChatReply, DecisionQuestion, DecisionResult, PromptPackage, PromptSettings, WhatsAppConnection } from '@/domain/ai/AgentApi'
 import type { WorkspaceId } from '@/domain/shared/workspace'
 import type { AiSelection, ModelInfo, ProviderId } from '@/domain/ai/types'
 import { ApiHttp } from './ApiHttp'
@@ -234,6 +234,30 @@ export class RemoteAgent implements AgentApi {
 
   actionItems(workspace?: string) {
     return this.http.get<{ today: string; total: number; items: ActionItem[] }>('/v1/agent/action-items', { workspace })
+  }
+
+  day() {
+    return this.http.get<DayState>('/v1/agent/day')
+  }
+
+  startDay(mustDo: string[]) {
+    return this.http.post<DayState>('/v1/agent/day/start', { mustDo })
+  }
+
+  closeDay() {
+    return this.http.post<DayState>('/v1/agent/day/close', {})
+  }
+
+  dayReview(days = 7) {
+    return this.http.get<DayReview>('/v1/agent/day/review', { days })
+  }
+
+  handOver(ref: string, to: string) {
+    return this.http.post<ActionChange & { followUp: string }>(`/v1/agent/action-items/${encodeURIComponent(ref)}/hand-over`, { to })
+  }
+
+  bulkClose(refs: string[], action: 'complete' | 'cancel') {
+    return this.http.post<{ done: number; changesetId: string | null }>('/v1/agent/action-items/bulk', { refs, action })
   }
 
   actOnItem(ref: string, action: 'complete' | 'cancel' | 'reopen' | 'move' | 'snooze', to?: string) {

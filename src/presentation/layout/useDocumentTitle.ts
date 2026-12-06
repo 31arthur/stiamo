@@ -26,6 +26,7 @@ export const SECTION_TITLES: Record<string, string> = {
   rapport: 'Rapport',
   campaigns: 'Campaigns',
   bots: 'Bot desks',
+  review: 'The week',
   setup: 'Setup and health',
   attention: 'Attention',
   news: 'News',
