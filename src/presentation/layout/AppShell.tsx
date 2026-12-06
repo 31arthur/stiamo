@@ -1,19 +1,19 @@
 import { Suspense, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpenText, BookUser, Drama, ChartNoAxesColumn, Code2, HeartHandshake, HeartPulse, Megaphone, Inbox as NeedsIcon, Newspaper, Check, CalendarDays, CalendarRange, ChevronRight, ChevronsUpDown, LayoutDashboard, Inbox, Mail, Menu, NotebookPen, Search, SlidersHorizontal, Sparkles, SquareArrowOutUpRight, Sun } from 'lucide-react'
+import { Bot, Briefcase, Check, CalendarRange, ChevronRight, ChevronsUpDown, Inbox, Mail, Menu, Search, Sparkles, SquareArrowOutUpRight, Sun, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { Navigate, useLocation, useOutlet } from 'react-router-dom'
+import { useLocation, useOutlet } from 'react-router-dom'
 import { NavLink } from '@/presentation/routing'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
-import { firstEnabled } from '@/domain/shared/pages'
-import { WORKSPACE_IDS, WORKSPACES, isScope } from '@/domain/shared/workspace'
+import { placeOfSection, placesOf } from '@/domain/shared/places'
+import type { PlaceId } from '@/domain/shared/places'
+import { WORKSPACE_IDS, WORKSPACES } from '@/domain/shared/workspace'
 import { useAttention } from '@/presentation/app/attention'
 import { NotificationsButton, NotificationsDrawer } from '@/presentation/notifications/NotificationsDrawer'
-import { usePages } from '@/presentation/app/pages'
 import { useServices } from '@/presentation/app/services'
 import { useWorkspaceFilter } from '@/presentation/app/workspaceFilter'
 import { useHealth } from '@/presentation/agents/useAgent'
@@ -21,7 +21,6 @@ import { useNeeds } from '@/presentation/needs/useNeeds'
 import { useActionCount } from '@/presentation/actions/useActionItems'
 import type { WorkspaceScope } from '@/presentation/app/workspaceFilter'
 import { ActionMenu } from '@/presentation/components/ActionMenu'
-import { KIND_META } from '@/presentation/components/kinds'
 import { PageLoader } from '@/presentation/components/loading'
 import { WorkspaceDot } from '@/presentation/components/workspace'
 import { useSync } from '@/presentation/data/live'
@@ -29,6 +28,7 @@ import { easeOutExpo, spring } from '@/presentation/motion/presets'
 import { AccountCard, SyncBanner } from './AccountCard'
 import { CommandPalette } from './CommandPalette'
 import { MobileTabBar } from './MobileTabBar'
+import { PlaceTabs } from './PlaceTabs'
 import { SECTION_TITLES, useDocumentTitle } from './useDocumentTitle'
 import { OpenApp, useOpensInNewTab } from '@/presentation/components/OpenApp'
 import { Logo } from './Logo'
@@ -45,6 +45,8 @@ interface NavItem {
   app?: boolean
   /** The way into the main thing to do here: set in bold. */
   emphasis?: boolean
+  /** Marked as the current place even when the address is another page of it. */
+  active?: boolean
 }
 
 interface NavGroup {
@@ -80,8 +82,6 @@ export function AppShell() {
   // /:workspace/:section/…
   const segments = location.pathname.split('/').filter(Boolean)
   const section = segments[1] ?? ''
-  const scope = isScope(segments[0]) ? segments[0] : 'all'
-  const { enabled, hidden } = usePages()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
@@ -101,9 +101,6 @@ export function AppShell() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-
-  // A page switched off for this workspace isn't reachable by an old link either.
-  if (!enabled(scope, section)) return <Navigate to={`/${scope}/${firstEnabled(hidden, scope)}`} replace />
 
   return (
     <div className="bg-ambient flex min-h-dvh">
@@ -137,6 +134,7 @@ export function AppShell() {
             transition={{ duration: 0.4, ease: easeOutExpo }}
             className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-5 px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:gap-6 sm:px-8 sm:pt-6 lg:pb-8"
           >
+            <PlaceTabs section={section} />
             <SyncBanner />
             <SyncGate>
               <Suspense fallback={<PageLoader />}>{outlet}</Suspense>
@@ -160,89 +158,23 @@ function Sidebar({ onNotes }: { onNotes: () => void }) {
   const { scope, setScope } = useWorkspaceFilter()
   const { backend } = useServices()
   const needs = backend === 'api' ? remote : local
-  const { enabled } = usePages()
-  const on = (page: string) => enabled(scope, page)
+  const section = useLocation().pathname.split('/').filter(Boolean)[1] ?? ''
+  const places = placesOf({ scope, api: backend === 'api' })
+  const here = placeOfSection(places, section)
 
-  // Each workspace owns its section; the others stay out of the way. "All workspaces" shows the overview instead.
-  // What belongs to a workspace is grouped by what it is, not labelled with the workspace's name: you already chose the workspace.
-  const workspaceGroups: NavGroup[] =
-    scope === 'sb'
-      ? [
-          {
-            label: 'Matters',
-            items: [
-              { to: '/cases', label: 'Cases', icon: KIND_META.case.icon, badge: attention.hearingsToRecord.length, tone: 'danger' },
-              { to: '/diary', label: 'Case diary', icon: NotebookPen },
-              { to: '/counsel', label: 'Counsel', icon: KIND_META.counsel.icon },
-            ],
-          },
-          { label: 'Documents', items: [{ to: '/letters', label: 'Letters', icon: Mail }] },
-        ]
-      : scope === 'fsa'
-        ? [
-            {
-              label: 'Delivery',
-              items: [
-                { to: '/clients', label: 'Clients', icon: KIND_META.client.icon },
-                { to: '/projects', label: 'Projects', icon: KIND_META.project.icon },
-              ],
-            },
-          ]
-        : []
-
-  // The S&B desk's own section: what its agents found in the mail and in the news. Not in the other workspaces.
-  const monitoring: NavGroup[] =
-    backend === 'api' && scope === 'sb'
-      ? [{ label: 'Monitoring', items: [{ to: '/news', label: 'News', icon: Newspaper }] }]
-      : []
-
+  // The same six places in every workspace: what changes between workspaces is what is inside Work, not the shape of the app.
+  const badges: Partial<Record<PlaceId, { badge: number; tone: 'danger' | 'default' }>> = {
+    now: { badge: needs.total, tone: needs.urgent ? 'danger' : 'default' },
+    work: { badge: scope === 'sb' ? attention.hearingsToRecord.length : 0, tone: 'danger' },
+    bots: { badge: health?.problems ?? 0, tone: health?.errors ? 'danger' : 'default' },
+  }
   const groups: NavGroup[] = [
     // The Assistant is where most things start, so it stands apart and in bold, and opens as an app of its own.
     ...(backend === 'api' ? [{ label: '', items: [{ to: '/assistant', label: 'Assistant', icon: Sparkles, app: true, emphasis: true }] }] : []),
     {
-      label: 'Now',
-      items: [
-        ...(scope === 'all' ? [{ to: '/overview', label: 'Overview', icon: LayoutDashboard }] : []),
-        { to: '/actions', label: backend === 'api' ? 'Action items' : 'Needs me', icon: NeedsIcon, badge: needs.total, tone: needs.urgent ? ('danger' as const) : ('default' as const) },
-        { to: '/today', label: 'Today', icon: Sun },
-        ...(backend === 'api' ? [{ to: '/insights', label: 'Insights', icon: ChartNoAxesColumn }] : []),
-      ].filter((i) => on(i.to.slice(1))),
-      action: scope === 'all' ? { to: '/pages', label: 'Choose each workspace’s pages', icon: SlidersHorizontal } : undefined,
+      label: '',
+      items: places.map((p) => ({ to: `/${p.home}`, label: p.label, icon: PLACE_ICON[p.id], active: here?.id === p.id, ...badges[p.id] })),
     },
-    {
-      label: 'Communicate',
-      items: [
-        { to: '/calendar', label: 'Calendar', icon: CalendarDays },
-        ...(backend === 'api' ? [{ to: '/mail', label: 'Mail', icon: Inbox }] : []),
-      ].filter((i) => on(i.to.slice(1))),
-    },
-    // The people you keep up with: their contacts, and the plan for staying in touch.
-    ...(backend === 'api' ? [{ label: 'Relationships', items: [{ to: '/contacts', label: 'Contacts', icon: BookUser }, { to: '/rapport', label: 'Rapport', icon: HeartHandshake }, { to: '/campaigns', label: 'Campaigns', icon: Megaphone }].filter((i) => on(i.to.slice(1))) }] : []),
-    ...workspaceGroups,
-    // Stories you write, and the people in them: every workspace has them.
-    ...(backend === 'api'
-      ? [{ label: 'Stories', items: [{ to: '/stories', label: 'Stories', icon: BookOpenText }, { to: '/cast', label: 'Cast', icon: Drama }].filter((i) => on(i.to.slice(1))) }]
-      : []),
-    ...monitoring,
-    {
-      label: 'Execute',
-      items: [
-        { to: '/tasks', label: 'Tasks', icon: KIND_META.task.icon, badge: attention.overdueTasks.length, tone: 'danger' },
-        { to: '/follow-ups', label: 'Follow-ups', icon: KIND_META.followUp.icon, badge: attention.dueFollowUps.length },
-        { to: '/meetings', label: 'Meetings', icon: KIND_META.meeting.icon, badge: attention.meetingsToRecord.length },
-      ].filter((i) => on(i.to.slice(1))),
-    },
-    {
-      label: 'Direction',
-      items: [
-        { to: '/plans', label: 'Action plans', icon: KIND_META.plan.icon },
-        { to: '/goals', label: 'Goals', icon: KIND_META.goal.icon },
-      ].filter((i) => on(i.to.slice(1))),
-    },
-    // Building and tuning the agents is a place of its own, with its own sidebar.
-    ...(backend === 'api'
-      ? [{ label: 'Tools', items: [{ to: '/agents', label: 'Developer', icon: Code2, app: true }, { to: '/setup', label: 'Setup and health', icon: HeartPulse, badge: health?.problems ?? 0, tone: health?.errors ? ('danger' as const) : ('default' as const) }] }]
-      : []),
   ]
 
   const scopes: { id: WorkspaceScope; label: string }[] = [{ id: 'all', label: 'All workspaces' }, ...WORKSPACE_IDS.map((id) => ({ id, label: WORKSPACES[id].name }))]
@@ -322,7 +254,7 @@ function NavRow({ item, nested = false }: { item: NavItem; nested?: boolean }) {
 function NavLinkRow({ item, nested }: { item: NavItem; nested: boolean }) {
   return (
     <NavLink to={item.to} end={item.end} className="group relative">
-      {({ isActive }) => <NavRowBody item={item} nested={nested} active={isActive} />}
+      {({ isActive }) => <NavRowBody item={item} nested={nested} active={item.active ?? isActive} />}
     </NavLink>
   )
 }
@@ -346,6 +278,8 @@ function NavRowBody({ item, nested, active }: { item: NavItem; nested: boolean; 
     </span>
   )
 }
+
+const PLACE_ICON: Record<PlaceId, LucideIcon> = { now: Inbox, day: Sun, work: Briefcase, people: Users, inbox: Mail, bots: Bot }
 
 const FOLD_KEY = 'stiamo.nav.fold.'
 

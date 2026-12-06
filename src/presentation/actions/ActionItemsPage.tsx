@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { CalendarClock, MessageCircle, CalendarPlus, Check, Gavel, ListChecks, Mail, Phone, Sunrise, Users, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
@@ -41,7 +41,11 @@ export function ActionItemsPage() {
   const total = items.length + waiting
   const { act } = useActOnItem()
   // The list as it is read top to bottom, so j and k walk it in the order you see it.
-  const flat = useMemo(() => GROUPS.flatMap((g) => groups[g]), [groups])
+  const [chosen, setKind] = useState<string>('all')
+  const kinds = useMemo(() => Object.entries(items.reduce<Record<string, number>>((n, i) => ({ ...n, [i.kind]: (n[i.kind] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]), [items])
+  const kind = kinds.some(([k]) => k === chosen) ? chosen : 'all' // a kind that has run out is no longer a filter
+  const shown = useMemo(() => Object.fromEntries(GROUPS.map((g) => [g, groups[g].filter((i) => kind === 'all' || i.kind === kind)])) as typeof groups, [groups, kind])
+  const flat = useMemo(() => GROUPS.flatMap((g) => shown[g]), [shown])
   const keys = useListKeys(flat, {
     d: (i) => canChange(i) && act({ ref: i.ref, action: 'complete' }),
     t: (i) => canChange(i) && act({ ref: i.ref, action: 'move', to: 'tomorrow' }),
@@ -107,16 +111,25 @@ export function ActionItemsPage() {
               </ul>
             </section>
           )}
+          {kinds.length > 1 && (
+            <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
+              {[['all', items.length] as const, ...kinds].map(([k, n]) => (
+                <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={cn('rounded-full border px-3 py-1 text-xs transition-colors', kind === k ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}>
+                  {k === 'all' ? 'All' : (KIND[k]?.label ?? k) + 's'} <span className="tabular-nums">{n}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {GROUPS.map((g) =>
-            groups[g].length === 0 ? null : (
+            shown[g].length === 0 ? null : (
               <section key={g} aria-label={META[g].title} className="grid gap-2">
                 <header className="flex items-baseline gap-2 px-1">
                   <h2 className={cn('text-sm font-semibold', META[g].tone)}>{META[g].title}</h2>
-                  <span className="text-xs text-muted-foreground tabular-nums">{groups[g].length}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{shown[g].length}</span>
                   <span className="hidden text-xs text-muted-foreground sm:inline">· {META[g].hint}</span>
                 </header>
                 <ul className="grid divide-y overflow-hidden rounded-2xl border bg-card/80">
-                  {groups[g].map((i) => (
+                  {shown[g].map((i) => (
                     <li key={i.ref}>
                       <ActionRow item={i} {...keys.rowProps(place.get(i.ref) ?? 0)} />
                     </li>

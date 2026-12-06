@@ -1,4 +1,3 @@
-import { PagesProvider } from '@/presentation/app/pages'
 import { lazy } from 'react'
 import { MotionConfig } from 'motion/react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
@@ -35,7 +34,6 @@ const DiaryPage = lazy(() => import('@/presentation/pages/DiaryPage').then((m) =
 const CounselPage = lazy(() => import('@/presentation/pages/CounselPage').then((m) => ({ default: m.CounselPage })))
 const CounselDetailPage = lazy(() => import('@/presentation/pages/CounselDetailPage').then((m) => ({ default: m.CounselDetailPage })))
 const CasesPage = lazy(() => import('@/presentation/pages/CasesPage').then((m) => ({ default: m.CasesPage })))
-const WorkspacePagesPage = lazy(() => import('@/presentation/pages/WorkspacePagesPage').then((m) => ({ default: m.WorkspacePagesPage })))
 const AssistantHome = lazy(() => import('@/presentation/assistant/AssistantHome').then((m) => ({ default: m.AssistantHome })))
 const AssistantThread = lazy(() => import('@/presentation/assistant/AssistantThread').then((m) => ({ default: m.AssistantThread })))
 const NewsPage = lazy(() => import('@/presentation/agents/NewsPage').then((m) => ({ default: m.NewsPage })))
@@ -79,7 +77,6 @@ export default function App({ container }: { container: Container }) {
   return (
     <MotionConfig reducedMotion="user">
       <ServicesProvider container={container}>
-        <PagesProvider>
         <AuthProvider auth={container.auth}>
           <BrowserRouter>
             <Routes>
@@ -135,7 +132,7 @@ export default function App({ container }: { container: Container }) {
                   <Route path="assistant/:threadId" element={<AssistantThread />} />
                   <Route path="attention" element={<AttentionPage />} />
                   <Route path="news" element={<NewsPage />} />
-                  <Route path="pages" element={<WorkspacePagesPage />} />
+                  <Route path="pages" element={<Navigate to="/actions" replace />} />
                   <Route path="letters" element={<LettersPage />} />
                   <Route path="diary" element={<DiaryPage />} />
                   <Route path="counsel" element={<CounselPage />} />
@@ -153,7 +150,6 @@ export default function App({ container }: { container: Container }) {
             </Routes>
           </BrowserRouter>
         </AuthProvider>
-        </PagesProvider>
         <Toaster position="bottom-center" theme="system" />
       </ServicesProvider>
     </MotionConfig>

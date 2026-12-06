@@ -1,5 +1,9 @@
 import { motion } from 'motion/react'
-import { CalendarDays, Inbox, LayoutDashboard, Plus, Sun } from 'lucide-react'
+import { Briefcase, Inbox, Mail, Plus, Sun } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { placeOfSection, placesOf } from '@/domain/shared/places'
+import type { PlaceId } from '@/domain/shared/places'
 import { NavLink } from '@/presentation/routing'
 import { ActionMenu } from '@/presentation/components/ActionMenu'
 import { cn } from '@/lib/utils'
@@ -7,9 +11,7 @@ import { useActionCount } from '@/presentation/actions/useActionItems'
 import { useAttention } from '@/presentation/app/attention'
 import { useEditor } from '@/presentation/app/create'
 import { useServices } from '@/presentation/app/services'
-import { usePages } from '@/presentation/app/pages'
 import { useWorkspaceFilter } from '@/presentation/app/workspaceFilter'
-import { KIND_META } from '@/presentation/components/kinds'
 import { spring } from '@/presentation/motion/presets'
 import { CREATE_MENU } from './createMenu'
 
@@ -20,26 +22,16 @@ export function MobileTabBar() {
   const actions = useActionCount()
   const { backend } = useServices()
   const { scope } = useWorkspaceFilter()
-  const { enabled } = usePages()
-  // The last tab belongs to the workspace you are in.
-  const own =
-    scope === 'sb'
-      ? { to: '/cases', label: 'Cases', icon: KIND_META.case.icon, badge: attention.hearingsToRecord.length }
-      : scope === 'fsa'
-        ? { to: '/projects', label: 'Projects', icon: KIND_META.project.icon, badge: 0 }
-        : scope === 'all'
-          ? { to: '/overview', label: 'Overview', icon: LayoutDashboard, badge: 0 }
-          : { to: '/goals', label: 'Goals', icon: KIND_META.goal.icon, badge: 0 }
-  const items = [
-    { to: '/today', label: 'Today', icon: Sun, badge: 0 },
-    { to: '/calendar', label: 'Calendar', icon: CalendarDays, badge: 0 },
-    null,
-    // The one list of everything to do (the same one Chittu walks through) when there is a backend; the tasks and calls themselves otherwise.
-    backend === 'api'
-      ? { to: '/actions', label: 'To do', icon: Inbox, badge: actions.total }
-      : { to: '/tasks', label: 'Tasks', icon: KIND_META.task.icon, badge: attention.overdueTasks.length + attention.dueFollowUps.length },
-    own,
-  ].filter((item) => item === null || enabled(scope, item.to.slice(1)))
+  const section = useLocation().pathname.split('/').filter(Boolean)[1] ?? ''
+  const places = placesOf({ scope, api: backend === 'api' })
+  const here = placeOfSection(places, section)
+  // The same places as the sidebar, the four a thumb reaches most, with create in the middle.
+  const tab = (id: PlaceId, icon: LucideIcon, badge = 0) => {
+    const p = places.find((x) => x.id === id)
+    return p ? { to: `/${p.home}`, label: p.label, icon, badge, active: here?.id === id } : undefined
+  }
+  const local = attention.overdueTasks.length + attention.dueFollowUps.length
+  const items = [tab('now', Inbox, backend === 'api' ? actions.total : local), tab('day', Sun), null, tab('work', Briefcase, scope === 'sb' ? attention.hearingsToRecord.length : 0), tab('inbox', Mail)].filter((item) => item !== undefined)
 
   return (
     <nav aria-label="Primary" className="glass fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -63,7 +55,9 @@ export function MobileTabBar() {
             />
           ) : (
             <NavLink key={item.to} to={item.to} className="relative flex h-full flex-col items-center justify-center gap-0.5">
-              {({ isActive }) => (
+              {({ isActive: linkActive }) => {
+                const isActive = item.active ?? linkActive
+                return (
                 <>
                   {isActive && <motion.span layoutId="tab-active" transition={spring.snappy} className="absolute top-0 h-0.5 w-8 rounded-full bg-foreground" />}
                   <span className="relative">
@@ -72,7 +66,8 @@ export function MobileTabBar() {
                   </span>
                   <span className={cn('text-[10px]', isActive ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{item.label}</span>
                 </>
-              )}
+                )
+              }}
             </NavLink>
           ),
         )}
