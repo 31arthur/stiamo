@@ -4,7 +4,7 @@ import type { ActionItem } from '@/domain/ai/AgentApi'
 import { useAgentAvailable, useWaitingProposals, useDayPlans } from '@/presentation/agents/useAgent'
 import { useWorkspaceFilter } from '@/presentation/app/workspaceFilter'
 import { useServices } from '@/presentation/app/services'
-import { useUserId } from '@/presentation/data/hooks'
+import { useToday, useUserId } from '@/presentation/data/hooks'
 import { toast } from '@/presentation/notifications/toast'
 
 export const GROUPS = ['late', 'today', 'soon', 'later', 'unplaced'] as const
@@ -37,12 +37,27 @@ export function useActionItems() {
   return { items, groups, today, loading: available && query.isLoading, error: query.error instanceof Error ? query.error.message : null, urgent: groups.late.length > 0 }
 }
 
-/** What the sidebar shows: what is late or today, and what is waiting for a yes. */
+/**
+ * What is waiting for your yes: what agents proposed, and the evening plans nobody has answered yet. A plan belongs to one workspace and to one day: it is
+ * shown in its own workspace (or in "all"), and not once its day is over. The page and the sidebar count from this, so they always agree.
+ */
+export function useWaiting() {
+  const { scope, matches } = useWorkspaceFilter()
+  const today = useToday()
+  const proposals = useWaitingProposals().data ?? []
+  const everyPlan = useDayPlans().data?.plans
+  const plans = useMemo(
+    () => (everyPlan ?? []).filter((p) => p.status === 'proposed' && p.day >= today && (scope === 'all' || !p.workspace || matches(p.workspace as never))),
+    [everyPlan, today, scope, matches],
+  )
+  return { proposals, plans, total: proposals.length + plans.length }
+}
+
+/** What the sidebar shows: what is late or today, the mail that needs you, and what is waiting for a yes. */
 export function useActionCount() {
   const { groups, items } = useActionItems()
-  const waiting = useWaitingProposals().data?.length ?? 0
-  const plans = useDayPlans().data?.plans.filter((p) => p.status === 'proposed').length ?? 0
-  return { total: new Set([...groups.late, ...groups.today, ...items.filter((i) => i.kind === 'mail')].map((i) => i.ref)).size + waiting + plans, urgent: groups.late.length > 0 }
+  const waiting = useWaiting().total
+  return { total: new Set([...groups.late, ...groups.today, ...items.filter((i) => i.kind === 'mail')].map((i) => i.ref)).size + waiting, urgent: groups.late.length > 0 }
 }
 
 /** Done, cancel, move or snooze one item. The answer says what happened, and the toast can undo it. */

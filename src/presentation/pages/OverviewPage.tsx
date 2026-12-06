@@ -8,7 +8,9 @@ import { buildDigests } from '@/domain/shared/digest'
 import type { DigestStat, WorkspaceDigest } from '@/domain/shared/digest'
 import { fileKind } from '@/domain/drive/Drive'
 import { WORKSPACES } from '@/domain/shared/workspace'
+import { useActionItems, useWaiting } from '@/presentation/actions/useActionItems'
 import { useAttention } from '@/presentation/app/attention'
+import { useServices } from '@/presentation/app/services'
 import { EmptyState, PageHeader, Section } from '@/presentation/components/layout'
 import { WorkspaceDot } from '@/presentation/components/workspace'
 import { useEntities, useToday } from '@/presentation/data/hooks'
@@ -23,6 +25,9 @@ const TONE: Record<NonNullable<DigestStat['tone']>, string> = { danger: 'text-de
 export function OverviewPage() {
   const today = useToday()
   const attention = useAttention()
+  const { backend } = useServices()
+  const remote = useActionItems()
+  const waiting = useWaiting().total
   const navigate = useNavigate()
   const { data: tasks } = useEntities('task')
   const { data: followUps } = useEntities('followUp')
@@ -40,12 +45,22 @@ export function OverviewPage() {
   // The workspace is the first part of the address, so going there is all it takes.
   const open = (d: WorkspaceDigest, to = d.to) => navigate(`/${d.id}${to}`)
 
-  const needs = [
-    { label: 'overdue tasks', count: attention.overdueTasks.length, to: '/tasks' },
-    { label: 'follow-ups to chase', count: attention.dueFollowUps.length, to: '/follow-ups' },
-    { label: 'meetings to record', count: attention.meetingsToRecord.length, to: '/meetings' },
-    { label: 'hearings to write up', count: attention.hearingsToRecord.length, to: '/cases' },
-  ].filter((n) => n.count > 0)
+  // With the backend, what needs you is the one list the Action items page and Chittu share; without it, it is read from the records here.
+  const needs = (
+    backend === 'api'
+      ? [
+          { label: 'late', count: remote.groups.late.length, to: '/actions' },
+          { label: 'for today', count: remote.groups.today.length, to: '/actions' },
+          { label: 'mail to review', count: remote.items.filter((i) => i.kind === 'mail').length, to: '/actions' },
+          { label: 'waiting for your yes', count: waiting, to: '/actions' },
+        ]
+      : [
+          { label: 'overdue tasks', count: attention.overdueTasks.length, to: '/tasks' },
+          { label: 'follow-ups to chase', count: attention.dueFollowUps.length, to: '/follow-ups' },
+          { label: 'meetings to record', count: attention.meetingsToRecord.length, to: '/meetings' },
+          { label: 'hearings to write up', count: attention.hearingsToRecord.length, to: '/cases' },
+        ]
+  ).filter((n) => n.count > 0)
 
   return (
     <>
