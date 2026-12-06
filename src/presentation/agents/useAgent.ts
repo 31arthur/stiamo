@@ -157,6 +157,22 @@ export function useWaitingProposals() {
   return useQuery<WaitingProposal[]>({ queryKey: ['agent', 'proposals', userId], queryFn: () => agent.waitingProposals(), enabled: available, staleTime: 15_000, refetchInterval: 60_000, retry: false })
 }
 
+/** Every Telegram bot, with how much each holds. */
+export function useBots() {
+  const { agent } = useServices()
+  const userId = useUserId()
+  const available = useAgentAvailable()
+  return useQuery({ queryKey: ['agent', 'bots', userId], queryFn: () => agent.bots(), enabled: available, staleTime: 15_000, refetchInterval: 60_000, retry: false })
+}
+
+/** What one bot holds right now, in four groups. */
+export function useBotDesk(channelId: string | undefined) {
+  const { agent } = useServices()
+  const userId = useUserId()
+  const available = useAgentAvailable()
+  return useQuery({ queryKey: ['agent', 'bots', userId, channelId], queryFn: () => agent.botDesk(channelId as string), enabled: available && !!channelId, staleTime: 10_000, refetchInterval: 30_000, retry: false })
+}
+
 /** Every connection the app depends on, and whether it works. Looked at again every five minutes (and when asked). */
 export function useHealth() {
   const { agent } = useServices()

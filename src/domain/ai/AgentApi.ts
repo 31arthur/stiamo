@@ -429,6 +429,38 @@ export interface WaitingProposal {
   createdAt: string
 }
 
+/** The four groups of a bot's desk, in the order they are shown. */
+export type DeskGroup = 'waiting' | 'walking' | 'scheduled' | 'failed'
+
+/** One line on a bot's desk: something it holds for you, and where it came from. */
+export interface DeskEntry {
+  id: string
+  group: DeskGroup
+  kind: 'proposal' | 'plan' | 'alert' | 'walking' | 'schedule' | 'delivery'
+  title: string
+  why: string
+  state: string
+  since: string | null
+  source: string
+  workspace: string
+}
+
+/** A Telegram bot as the desk lists it: what it is for, and how much it holds. */
+export interface DeskBot {
+  id: string
+  name: string
+  username: string
+  /** The workspace it belongs to, or null for the general bot. */
+  workspace: string | null
+  scope: string
+  role: 'assistant' | 'mail' | 'planner'
+  roleLabel: string
+  paired: boolean
+  counts: Record<DeskGroup, number>
+  /** What needs you: waiting, walking and failed (scheduled lines are not a pile). */
+  total: number
+}
+
 /** One thing the app depends on, and whether it works. */
 export interface HealthCheck {
   id: string
@@ -1217,6 +1249,10 @@ export interface AgentApi {
   sendSampleAlert(): Promise<{ sent: number }>
   mailWatch(): Promise<MailWatch[]>
   waitingProposals(): Promise<WaitingProposal[]>
+  /** Every Telegram bot, with how much each holds. */
+  bots(): Promise<DeskBot[]>
+  /** What one bot holds, in its four groups. */
+  botDesk(channelId: string): Promise<{ bot: DeskBot; groups: Record<DeskGroup, DeskEntry[]> }>
   /** Every open action item across all workspaces. */
   actionItems(workspace?: string): Promise<{ today: string; total: number; items: ActionItem[] }>
   actOnItem(ref: string, action: 'complete' | 'cancel' | 'reopen' | 'move' | 'snooze', to?: string): Promise<ActionChange>

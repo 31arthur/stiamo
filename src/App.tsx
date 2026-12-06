@@ -17,6 +17,7 @@ const CampaignsPage = lazy(() => import('@/presentation/campaigns/CampaignsPage'
 const CampaignPage = lazy(() => import('@/presentation/campaigns/CampaignPage').then((m) => ({ default: m.CampaignPage })))
 const RapportPage = lazy(() => import('@/presentation/rapport/RapportPage').then((m) => ({ default: m.RapportPage })))
 const NeedsPage = lazy(() => import('@/presentation/needs/NeedsPage').then((m) => ({ default: m.NeedsPage })))
+const BotsPage = lazy(() => import('@/presentation/bots/BotsPage').then((m) => ({ default: m.BotsPage })))
 const SetupPage = lazy(() => import('@/presentation/setup/SetupPage').then((m) => ({ default: m.SetupPage })))
 const InsightsPage = lazy(() => import('@/presentation/insights/InsightsPage').then((m) => ({ default: m.InsightsPage })))
 const ContactsPage = lazy(() => import('@/presentation/contacts/ContactsPage').then((m) => ({ default: m.ContactsPage })))
@@ -127,6 +128,7 @@ export default function App({ container }: { container: Container }) {
                   <Route path="rapport" element={<RapportPage />} />
                   <Route path="campaigns" element={<CampaignsPage />} />
                   <Route path="campaigns/:id" element={<CampaignPage />} />
+                  <Route path="bots" element={<BotsPage />} />
                   <Route path="setup" element={<SetupPage />} />
                   <Route path="assistant" element={<AssistantHome />} />
                   <Route path="assistant/:threadId" element={<AssistantThread />} />
