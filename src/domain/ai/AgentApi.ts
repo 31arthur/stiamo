@@ -1034,6 +1034,8 @@ export interface RunSummary {
   found: number
   steps: number
   error?: string
+  /** The run that asked for this one: set when Chittu asked a sub-agent, absent when the owner asked. */
+  parentId?: string
 }
 
 /** What the agent did with one tool. */
@@ -1156,6 +1158,23 @@ export interface RunDetail extends RunSummary {
   stepLog: RunStep[]
   usage: { inputTokens?: number; outputTokens?: number }
   channel?: string | null
+  /** The runs this one asked for (Chittu's team), in the order they began. */
+  children?: RunSummary[]
+}
+
+/** One of Chittu's team: who it is, what it is for, and whether Chittu may ask it. */
+export interface TeamMember {
+  tool: string
+  agentId: string
+  name: string
+  about: string
+  on: boolean
+}
+
+/** Whether Chittu answers your conversations (asking the team), and the team. */
+export interface ChittuState {
+  enabled: boolean
+  team: TeamMember[]
 }
 
 export interface RunPage {
@@ -1285,6 +1304,9 @@ export interface AgentApi {
   usageTransactions(opts: { days: number | null; agent?: string; before?: string }): Promise<UsagePage>
   runs(agentId: string, before?: string): Promise<RunPage>
   run(runId: string): Promise<RunDetail>
+  chittu(): Promise<ChittuState>
+  /** Turn Chittu on or off, and/or say which of the team are off (their agent ids). Leave a field out to keep it. */
+  setChittu(change: { enabled?: boolean; off?: string[] }): Promise<ChittuState>
   agentFlow(agentId: string): Promise<AgentFlow>
   saveAgentFlow(agentId: string, flow: { nodes: FlowNode[]; connections: FlowConnections }): Promise<AgentFlow>
   checkAgentFlow(agentId: string, flow: { nodes: FlowNode[]; connections: FlowConnections }): Promise<string[]>

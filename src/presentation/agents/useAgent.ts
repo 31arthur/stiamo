@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/presentation/notifications/toast'
-import type { DeskChange, DeskEdit, DeskEntry, DeskGroup, DeskReason, DeskRule, DeskScorecard, Delivery, Health, MailWatch, WaitingProposal, Theme, EnvVariable, ReminderSettings, DayPlan, DayPlanSchedule, DayPlanSettings, NewsSort, NewsStory, ListenStatus, AttentionItem, Sweep, UsagePage, UsageSummary, AgentApi, Execution, ExecutionDetail, AgentDetail, AgentSettings, AgentStats, AgentSummary, Channel, ReviewItem, Workflow } from '@/domain/ai/AgentApi'
+import type { DeskChange, DeskEdit, DeskEntry, DeskGroup, DeskReason, DeskRule, DeskScorecard, Delivery, Health, MailWatch, WaitingProposal, Theme, EnvVariable, ReminderSettings, DayPlan, DayPlanSchedule, DayPlanSettings, NewsSort, NewsStory, ListenStatus, AttentionItem, Sweep, UsagePage, UsageSummary, AgentApi, ChittuState, Execution, ExecutionDetail, AgentDetail, AgentSettings, AgentStats, AgentSummary, Channel, ReviewItem, Workflow } from '@/domain/ai/AgentApi'
 import { PROVIDER_IDS } from '@/domain/ai/types'
 import type { ModelInfo, ProviderId } from '@/domain/ai/types'
 import { useServices } from '@/presentation/app/services'
@@ -313,4 +313,12 @@ export function useScopedAgents() {
   const scope = useScope()
   const all: AgentSummary[] = settings?.agents ?? []
   return { scope, all, agents: scope === 'all' ? all : all.filter((a) => a.workspaces.includes(scope)), loading }
+}
+
+/** Whether Chittu answers, and which of its team may be asked. */
+export function useChittu() {
+  const { agent } = useServices()
+  const userId = useUserId()
+  const enabled = useAgentAvailable()
+  return useQuery<ChittuState>({ queryKey: ['agent', 'chittu', userId], queryFn: () => agent.chittu(), enabled, staleTime: 30_000, retry: false })
 }

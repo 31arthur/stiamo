@@ -16,7 +16,9 @@ import { ago, compact } from './format'
 import { MailWatchCard } from './MailWatchCard'
 import { MasterFlow } from './MasterFlow'
 import { NewFromWorkflow } from './NewFromWorkflow'
-import { useAgentStats, useScopedAgents } from './useAgent'
+import { ChittuSection } from './ChittuSection'
+import { splitAgents } from './team'
+import { useAgentStats, useChittu, useScopedAgents } from './useAgent'
 
 /** The agents of the workspace you are in (all of them under "All workspaces"): what each is for, and how it has been doing. */
 export function AgentsHome() {
@@ -25,6 +27,10 @@ export function AgentsHome() {
   const elsewhere = here ? all.filter((a) => !a.workspaces.includes(scope)) : []
   const [adding, setAdding] = useState(false)
   const [fromFlow, setFromFlow] = useState(false)
+  const chittu = useChittu().data
+  // Chittu and its team have their own place above; the rest are the agents listed below.
+  const { chittu: front, rest } = splitAgents(all, chittu?.team)
+  const listed = front && chittu ? agents.filter((a) => rest.some((r) => r.id === a.id)) : agents
 
   return (
     <>
@@ -41,13 +47,14 @@ export function AgentsHome() {
         }
       />
       <NewFromWorkflow open={fromFlow} onOpenChange={setFromFlow} />
+      {front && chittu && <ChittuSection agents={all} state={chittu} />}
       {!here && <MasterFlow />}
       <MailWatchCard />
       {loading ? (
         <Spinner label="Loading" />
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {agents.map((a) => (
+          {listed.map((a) => (
             <li key={a.id}>
               <AgentCard agent={a} />
             </li>
@@ -63,7 +70,7 @@ export function AgentsHome() {
               </button>
             </li>
           )}
-          {agents.length === 0 && (!here || elsewhere.length === 0) && (
+          {listed.length === 0 && (!here || elsewhere.length === 0) && (
             <li className="md:col-span-2 xl:col-span-3">
               <div className="rounded-2xl border-2 border-dashed px-6 py-10 text-center">
                 <p className="font-display text-2xl italic">{here ? `No agents in ${here.short} yet` : 'No agents yet'}</p>
