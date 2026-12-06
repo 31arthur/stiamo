@@ -29,3 +29,10 @@ export function ranTogether(runs: { startedAt: string; durationMs: number }[]): 
   const spans = runs.map((r) => [Date.parse(r.startedAt), Date.parse(r.startedAt) + r.durationMs] as const).sort((a, b) => a[0] - b[0])
   return spans.some((s, i) => i > 0 && s[0] < spans[i - 1]![1])
 }
+
+/** How many cards each agent has made that are still waiting for your yes (by agent id): what each of the team is holding for you. */
+export function holdingBy(proposals: { agentId: string }[]): Record<string, number> {
+  const n: Record<string, number> = {}
+  for (const p of proposals) n[p.agentId] = (n[p.agentId] ?? 0) + 1
+  return n
+}

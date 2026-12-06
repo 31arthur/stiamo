@@ -29,6 +29,7 @@ import { OutcomeControl } from '@/presentation/components/outcome'
 import { ProgressRing } from '@/presentation/components/progress'
 import { useEntities, useSave, useToday } from '@/presentation/data/hooks'
 import { easeOutExpo, spring } from '@/presentation/motion/presets'
+import { ChittuBrief } from '@/presentation/agents/ChittuBrief'
 import { DragGhost } from '@/presentation/planner/DragGhost'
 import { minuteToY, TIMELINE_DROP_ID, TRAY_DROP_ID, yToMinute } from '@/presentation/planner/geometry'
 import { NowNext } from '@/presentation/planner/NowNext'
@@ -201,6 +202,7 @@ function DayPlanner({ date }: { date: ISODate }) {
 
   return (
     <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={resetDrag}>
+      <ChittuBrief date={date} isToday={isToday} />
       <div className="flex min-h-[600px] flex-col gap-4 xl:h-[calc(100vh-3rem)]">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex items-end gap-5">

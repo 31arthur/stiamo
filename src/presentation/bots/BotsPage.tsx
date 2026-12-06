@@ -13,6 +13,7 @@ import { useBotDesk, useBots, useDeskEdits } from '@/presentation/agents/useAgen
 import { EmptyState, PageHeader, Section } from '@/presentation/components/layout'
 import { ItemRow } from '@/presentation/components/ItemRow'
 import { useListKeys } from '@/presentation/components/listKeys'
+import { ChittuDesk } from './ChittuDesk'
 import { RulesTab } from './RulesTab'
 import { ScorecardTab } from './ScorecardTab'
 
@@ -220,7 +221,8 @@ export function BotsPage() {
   const selected = bots?.find((b) => b.id === chosen) ?? bots?.find((b) => b.total > 0) ?? bots?.[0]
   return (
     <>
-      <PageHeader eyebrow="Bots" title="Bot desks" description="Each bot, and everything it is holding for you right now, so you can see why it says what it says." />
+      <PageHeader eyebrow="Bots" title="Bot desks" description="Chittu and its team, then each bot and everything it is holding for you right now, so you can see why it says what it says." />
+      <ChittuDesk />
       {isLoading ? (
         <Spinner label="Finding your bots" />
       ) : error ? (
