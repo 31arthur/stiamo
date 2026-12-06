@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/presentation/notifications/toast'
-import type { Delivery, Health, MailWatch, WaitingProposal, Theme, EnvVariable, ReminderSettings, DayPlan, DayPlanSchedule, DayPlanSettings, NewsSort, NewsStory, ListenStatus, AttentionItem, Sweep, UsagePage, UsageSummary, AgentApi, Execution, ExecutionDetail, AgentDetail, AgentSettings, AgentStats, AgentSummary, Channel, ReviewItem, Workflow } from '@/domain/ai/AgentApi'
+import type { DeskChange, DeskEntry, DeskGroup, Delivery, Health, MailWatch, WaitingProposal, Theme, EnvVariable, ReminderSettings, DayPlan, DayPlanSchedule, DayPlanSettings, NewsSort, NewsStory, ListenStatus, AttentionItem, Sweep, UsagePage, UsageSummary, AgentApi, Execution, ExecutionDetail, AgentDetail, AgentSettings, AgentStats, AgentSummary, Channel, ReviewItem, Workflow } from '@/domain/ai/AgentApi'
 import { PROVIDER_IDS } from '@/domain/ai/types'
 import type { ModelInfo, ProviderId } from '@/domain/ai/types'
 import { useServices } from '@/presentation/app/services'
@@ -171,6 +171,27 @@ export function useBotDesk(channelId: string | undefined) {
   const userId = useUserId()
   const available = useAgentAvailable()
   return useQuery({ queryKey: ['agent', 'bots', userId, channelId], queryFn: () => agent.botDesk(channelId as string), enabled: available && !!channelId, staleTime: 10_000, refetchInterval: 30_000, retry: false })
+}
+
+/** Taking a line off a bot's desk, clearing a group, and putting it back: the toast that says so can undo it. */
+export function useDeskEdits(channelId: string) {
+  const { agent } = useServices()
+  const qc = useQueryClient()
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['agent', 'bots'] })
+    void qc.invalidateQueries({ queryKey: ['agent', 'action-items'] })
+    void qc.invalidateQueries({ queryKey: ['agent', 'dayPlans'] })
+    void qc.invalidateQueries({ queryKey: ['agent', 'proposals'] })
+  }
+  const done = (r: DeskChange, what: string) => {
+    refresh()
+    if (r.removed === 0) return toast.info('Nothing to clear')
+    toast.success(what, { action: { label: 'Undo', onClick: () => void agent.undoDesk(r.undo).then(refresh).catch((e) => toast.error('Couldn’t put it back', { description: e instanceof Error ? e.message : undefined })) } })
+  }
+  const failed = (e: unknown) => toast.error('Couldn’t do that', { description: e instanceof Error ? e.message : undefined })
+  const remove = useMutation({ mutationFn: (v: { kind: DeskEntry['kind']; id: string }) => agent.removeFromDesk(channelId, v.kind, v.id), onSuccess: (r) => done(r, 'Taken off this desk'), onError: failed })
+  const clear = useMutation({ mutationFn: (group: DeskGroup) => agent.clearDesk(channelId, group), onSuccess: (r) => done(r, `Cleared ${r.removed}`), onError: failed })
+  return { remove, clear }
 }
 
 /** Every connection the app depends on, and whether it works. Looked at again every five minutes (and when asked). */
