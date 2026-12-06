@@ -483,6 +483,35 @@ export interface DeskEntry {
   workspace: string
 }
 
+/** Why a line was taken off a desk: the four answers a bot can learn from. */
+export type DeskReason = 'not_here' | 'done' | 'wrong_time' | 'never'
+
+/** A rule a bot was taught (or proposes, and waits for a yes), in words. */
+export interface DeskRule {
+  id: string
+  channelId: string
+  text: string
+  /** note: told to the bot. mute_sender: also stops that sender's alerts. */
+  kind: 'note' | 'mute_sender'
+  status: 'proposed' | 'approved'
+  evidence: number
+  sender: string | null
+  createdAt: string
+}
+
+/** How a bot is doing over the last month. */
+export interface DeskScorecard {
+  days: number
+  asked: number
+  approved: number
+  dropped: number
+  unanswered: number
+  approvalRate: number | null
+  medianMinutes: number | null
+  removed: { total: number; byReason: Record<DeskReason, number> }
+  rules: { approved: number; proposed: number }
+}
+
 /** One step that puts back what a removal took off a desk. Opaque: it is sent back as it came. */
 export type DeskStep = Record<string, unknown>
 
@@ -491,6 +520,8 @@ export interface DeskChange {
   removed: number
   title?: string
   undo: DeskStep[]
+  /** A rule the bot proposes after this, to be read and approved or refused. */
+  proposedRule?: DeskRule | null
 }
 
 /** A Telegram bot as the desk lists it: what it is for, and how much it holds. */
@@ -507,6 +538,8 @@ export interface DeskBot {
   counts: Record<DeskGroup, number>
   /** What needs you: waiting, walking and failed (scheduled lines are not a pile). */
   total: number
+  /** Rules this bot has proposed and waits for a yes on. */
+  proposedRules: number
 }
 
 /** One thing the app depends on, and whether it works. */
@@ -1302,9 +1335,14 @@ export interface AgentApi {
   /** What one bot holds, in its four groups. */
   botDesk(channelId: string): Promise<{ bot: DeskBot; groups: Record<DeskGroup, DeskEntry[]> }>
   /** Takes one line off a bot's desk (closed where it lives, never the thing it was about). */
-  removeFromDesk(channelId: string, kind: DeskEntry['kind'], id: string): Promise<DeskChange>
+  removeFromDesk(channelId: string, kind: DeskEntry['kind'], id: string, reason?: DeskReason): Promise<DeskChange>
   /** Clears a group from a bot's desk. */
   clearDesk(channelId: string, group: DeskGroup): Promise<DeskChange>
+  botRules(channelId: string): Promise<DeskRule[]>
+  approveRule(channelId: string, ruleId: string, text?: string): Promise<DeskRule>
+  dismissRule(channelId: string, ruleId: string): Promise<void>
+  forgetRule(channelId: string, ruleId: string): Promise<void>
+  botScorecard(channelId: string): Promise<DeskScorecard>
   undoDesk(undo: DeskStep[]): Promise<{ restored: number }>
   /** Every open action item across all workspaces. */
   actionItems(workspace?: string): Promise<{ today: string; total: number; items: ActionItem[] }>

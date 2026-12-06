@@ -3,7 +3,7 @@ import { AlertTriangle, Bot, CalendarClock, Clock, Eraser, ListChecks, Mail, Mes
 import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import type { DeskBot, DeskEntry, DeskGroup } from '@/domain/ai/AgentApi'
+import type { DeskBot, DeskEntry, DeskGroup, DeskReason } from '@/domain/ai/AgentApi'
 import { WORKSPACES, isScope } from '@/domain/shared/workspace'
 import type { WorkspaceId } from '@/domain/shared/workspace'
 import { cn } from '@/lib/utils'
@@ -12,6 +12,8 @@ import { useBotDesk, useBots, useDeskEdits } from '@/presentation/agents/useAgen
 import { EmptyState, PageHeader, Section } from '@/presentation/components/layout'
 import { ItemRow } from '@/presentation/components/ItemRow'
 import { useListKeys } from '@/presentation/components/listKeys'
+import { RulesTab } from './RulesTab'
+import { ScorecardTab } from './ScorecardTab'
 
 /** The four groups of a desk, in the order they are shown, with what each means. */
 const GROUPS: { id: DeskGroup; title: string; description: string; empty: string }[] = [
@@ -77,16 +79,58 @@ function Line({ e, onRemove, rowProps, active }: { e: DeskEntry; onRemove?: () =
   )
 }
 
-function Desk({ id }: { id: string }) {
+const REASONS: { id: DeskReason; label: string }[] = [
+  { id: 'not_here', label: 'Not for this bot' },
+  { id: 'done', label: 'Already done' },
+  { id: 'wrong_time', label: 'Wrong time' },
+  { id: 'never', label: 'Never ask me this' },
+]
+
+/** The one question when a line is taken off: why. Four taps teach the bot; “Just remove” teaches it nothing. */
+function WhyBar({ entry, onChoose, onCancel }: { entry: DeskEntry; onChoose: (reason?: DeskReason) => void; onCancel: () => void }) {
+  return (
+    <div role="group" aria-label="Why take it off" className="sticky top-2 z-10 grid gap-2 rounded-xl border bg-card px-3.5 py-3 shadow-md">
+      <p className="truncate text-sm">
+        Why take off <span className="font-medium">“{entry.title}”</span>?
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {REASONS.map((r) => (
+          <Button key={r.id} size="xs" variant="outline" onClick={() => onChoose(r.id)}>
+            {r.label}
+          </Button>
+        ))}
+        <Button size="xs" variant="ghost" onClick={() => onChoose(undefined)}>
+          Just remove
+        </Button>
+        <Button size="xs" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function Queue({ id, onRule }: { id: string; onRule: () => void }) {
   const { data, isLoading, error } = useBotDesk(id)
-  const { remove, clear } = useDeskEdits(id)
+  const { remove, clear } = useDeskEdits(id, onRule)
+  const [asking, setAsking] = useState<DeskEntry | null>(null)
   const lines = GROUPS.flatMap((g) => data?.groups[g.id] ?? [])
   const flat = lines.filter(removable)
-  const keys = useListKeys(flat, { x: (e) => remove.mutate({ kind: e.kind, id: e.id }) })
+  const keys = useListKeys(flat, { x: (e) => setAsking(e) })
   if (isLoading) return <Spinner label="Looking at this bot" />
   if (error || !data) return <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm">{error instanceof Error ? error.message : 'This bot’s desk couldn’t be read.'}</p>
   return (
     <div className="grid gap-5">
+      {asking && (
+        <WhyBar
+          entry={asking}
+          onCancel={() => setAsking(null)}
+          onChoose={(reason) => {
+            remove.mutate({ kind: asking.kind, id: asking.id, reason })
+            setAsking(null)
+          }}
+        />
+      )}
       {GROUPS.map((g) => {
         const rows = data.groups[g.id]
         if (rows.length === 0 && g.id !== 'waiting') return null
@@ -111,14 +155,41 @@ function Desk({ id }: { id: string }) {
               <div className="grid divide-y">
                 {rows.map((e) => {
                   const i = flat.indexOf(e)
-                  return <Line key={`${e.kind}:${e.id}`} e={e} onRemove={removable(e) ? () => remove.mutate({ kind: e.kind, id: e.id }) : undefined} rowProps={i >= 0 ? keys.rowProps(i) : {}} active={i >= 0 && i === keys.active} />
+                  return <Line key={`${e.kind}:${e.id}`} e={e} onRemove={removable(e) ? () => setAsking(e) : undefined} rowProps={i >= 0 ? keys.rowProps(i) : {}} active={i >= 0 && i === keys.active} />
                 })}
               </div>
             )}
           </Section>
         )
       })}
-      {flat.length > 0 && <p className="text-xs text-muted-foreground">Keys: j and k move, x takes the line off this desk. Everything can be undone from the message that appears.</p>}
+      {flat.length > 0 && <p className="text-xs text-muted-foreground">Keys: j and k move, x takes the line off and asks why. Everything can be undone from the message that appears.</p>}
+    </div>
+  )
+}
+
+type Tab = 'queue' | 'rules' | 'scorecard'
+
+/** A bot's desk: what it holds, what it was taught, and how it is doing. */
+function Desk({ bot }: { bot: DeskBot }) {
+  const [tab, setTab] = useState<Tab>('queue')
+  const tabs: { id: Tab; label: string; badge?: number }[] = [
+    { id: 'queue', label: 'Queue', badge: bot.total },
+    { id: 'rules', label: 'Taught rules', badge: bot.proposedRules },
+    { id: 'scorecard', label: 'Scorecard' },
+  ]
+  return (
+    <div className="grid content-start gap-4">
+      <div role="tablist" aria-label={bot.name} className="flex gap-1 border-b">
+        {tabs.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn('-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors', tab === t.id ? 'border-foreground font-medium' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+            {t.label}
+            {!!t.badge && <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', t.id === 'rules' ? 'bg-warning/20 text-warning' : 'bg-muted')}>{t.badge}</span>}
+          </button>
+        ))}
+      </div>
+      {tab === 'queue' && <Queue id={bot.id} onRule={() => setTab('rules')} />}
+      {tab === 'rules' && <RulesTab channelId={bot.id} />}
+      {tab === 'scorecard' && <ScorecardTab channelId={bot.id} />}
     </div>
   )
 }
@@ -147,7 +218,7 @@ export function BotsPage() {
               <BotButton key={b.id} bot={b} selected={b.id === selected.id} onSelect={() => setChosen(b.id)} />
             ))}
           </div>
-          <Desk id={selected.id} />
+          <Desk key={selected.id} bot={selected} />
         </div>
       )}
     </>

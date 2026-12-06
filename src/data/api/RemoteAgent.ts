@@ -1,4 +1,4 @@
-import type { Campaign, CampaignDetail, CampaignInput, CampaignState, LinkPreview, RapportAdvice, RapportDetail, ActionChange, ActionItem, DayReview, DayState, DeskBot, DeskChange, DeskStep, DeskEntry, DeskGroup, RapportOverview, AgentApi, AgentFlow, AgentSummary, FlowCatalogNode, FlowConnections, FlowNode, FlowProgress, FlowTemplate, AvailabilityRule, ChannelRole, Conversation, ConversationSummary, ConversationTurn, DayPlan, DayPlanSchedule, DayPlanSettings, Delivery, EnvVariable, Health, WaitingProposal, InsightDigest, Insights, MailWatch, ReminderSettings, Theme, NewsSort, NewsStory, ListenStatus, AttentionEvent, AttentionItem, Sweep, UsagePage, UsageSummary, FeedbackSuggestion, Execution, ExecutionDetail, PromptPreview, SafeSenders, AgentDetail, AgentSettings, AgentStats, ReviewItem, RunDetail, RunPage, Workflow, WorkflowConfig, WorkflowRun, Channel, ChatReply, DecisionQuestion, DecisionResult, PromptPackage, PromptSettings, WhatsAppConnection } from '@/domain/ai/AgentApi'
+import type { Campaign, CampaignDetail, CampaignInput, CampaignState, LinkPreview, RapportAdvice, RapportDetail, ActionChange, ActionItem, DayReview, DayState, DeskBot, DeskChange, DeskReason, DeskRule, DeskScorecard, DeskStep, DeskEntry, DeskGroup, RapportOverview, AgentApi, AgentFlow, AgentSummary, FlowCatalogNode, FlowConnections, FlowNode, FlowProgress, FlowTemplate, AvailabilityRule, ChannelRole, Conversation, ConversationSummary, ConversationTurn, DayPlan, DayPlanSchedule, DayPlanSettings, Delivery, EnvVariable, Health, WaitingProposal, InsightDigest, Insights, MailWatch, ReminderSettings, Theme, NewsSort, NewsStory, ListenStatus, AttentionEvent, AttentionItem, Sweep, UsagePage, UsageSummary, FeedbackSuggestion, Execution, ExecutionDetail, PromptPreview, SafeSenders, AgentDetail, AgentSettings, AgentStats, ReviewItem, RunDetail, RunPage, Workflow, WorkflowConfig, WorkflowRun, Channel, ChatReply, DecisionQuestion, DecisionResult, PromptPackage, PromptSettings, WhatsAppConnection } from '@/domain/ai/AgentApi'
 import type { WorkspaceId } from '@/domain/shared/workspace'
 import type { AiSelection, ModelInfo, ProviderId } from '@/domain/ai/types'
 import { ApiHttp } from './ApiHttp'
@@ -212,8 +212,28 @@ export class RemoteAgent implements AgentApi {
     return (await this.http.get<{ items: WaitingProposal[] }>('/v1/agent/proposals')).items
   }
 
-  removeFromDesk(channelId: string, kind: DeskEntry['kind'], id: string) {
-    return this.http.post<DeskChange>(`/v1/agent/bots/${encodeURIComponent(channelId)}/remove`, { kind, id })
+  removeFromDesk(channelId: string, kind: DeskEntry['kind'], id: string, reason?: DeskReason) {
+    return this.http.post<DeskChange>(`/v1/agent/bots/${encodeURIComponent(channelId)}/remove`, { kind, id, reason })
+  }
+
+  async botRules(channelId: string) {
+    return (await this.http.get<{ rules: DeskRule[] }>(`/v1/agent/bots/${encodeURIComponent(channelId)}/rules`)).rules
+  }
+
+  approveRule(channelId: string, ruleId: string, text?: string) {
+    return this.http.post<DeskRule>(`/v1/agent/bots/${encodeURIComponent(channelId)}/rules/${encodeURIComponent(ruleId)}/approve`, { text })
+  }
+
+  async dismissRule(channelId: string, ruleId: string) {
+    await this.http.post(`/v1/agent/bots/${encodeURIComponent(channelId)}/rules/${encodeURIComponent(ruleId)}/dismiss`, {})
+  }
+
+  async forgetRule(channelId: string, ruleId: string) {
+    await this.http.delete(`/v1/agent/bots/${encodeURIComponent(channelId)}/rules/${encodeURIComponent(ruleId)}`)
+  }
+
+  botScorecard(channelId: string) {
+    return this.http.get<DeskScorecard>(`/v1/agent/bots/${encodeURIComponent(channelId)}/scorecard`)
   }
 
   clearDesk(channelId: string, group: DeskGroup) {
