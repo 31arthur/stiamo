@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/presentation/notifications/toast'
-import type { DeskChange, DeskEntry, DeskGroup, Delivery, Health, MailWatch, WaitingProposal, Theme, EnvVariable, ReminderSettings, DayPlan, DayPlanSchedule, DayPlanSettings, NewsSort, NewsStory, ListenStatus, AttentionItem, Sweep, UsagePage, UsageSummary, AgentApi, Execution, ExecutionDetail, AgentDetail, AgentSettings, AgentStats, AgentSummary, Channel, ReviewItem, Workflow } from '@/domain/ai/AgentApi'
+import type { DeskChange, DeskEntry, DeskGroup, DeskReason, DeskRule, DeskScorecard, Delivery, Health, MailWatch, WaitingProposal, Theme, EnvVariable, ReminderSettings, DayPlan, DayPlanSchedule, DayPlanSettings, NewsSort, NewsStory, ListenStatus, AttentionItem, Sweep, UsagePage, UsageSummary, AgentApi, Execution, ExecutionDetail, AgentDetail, AgentSettings, AgentStats, AgentSummary, Channel, ReviewItem, Workflow } from '@/domain/ai/AgentApi'
 import { PROVIDER_IDS } from '@/domain/ai/types'
 import type { ModelInfo, ProviderId } from '@/domain/ai/types'
 import { useServices } from '@/presentation/app/services'
@@ -173,8 +173,36 @@ export function useBotDesk(channelId: string | undefined) {
   return useQuery({ queryKey: ['agent', 'bots', userId, channelId], queryFn: () => agent.botDesk(channelId as string), enabled: available && !!channelId, staleTime: 10_000, refetchInterval: 30_000, retry: false })
 }
 
+/** What a bot was taught, and what it proposes and waits for a yes on. */
+export function useBotRules(channelId: string | undefined) {
+  const { agent } = useServices()
+  const userId = useUserId()
+  const available = useAgentAvailable()
+  return useQuery<DeskRule[]>({ queryKey: ['agent', 'bots', userId, channelId, 'rules'], queryFn: () => agent.botRules(channelId as string), enabled: available && !!channelId, staleTime: 10_000, retry: false })
+}
+
+/** Approve a proposed rule (with the owner's own words if they changed it), refuse it, or forget a taught one. */
+export function useRuleActions(channelId: string) {
+  const { agent } = useServices()
+  const qc = useQueryClient()
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['agent', 'bots'] })
+  const failed = (e: unknown) => toast.error('Couldn’t do that', { description: e instanceof Error ? e.message : undefined })
+  const approve = useMutation({ mutationFn: (v: { id: string; text?: string }) => agent.approveRule(channelId, v.id, v.text), onSuccess: () => { refresh(); toast.success('Taught') }, onError: failed })
+  const dismiss = useMutation({ mutationFn: (id: string) => agent.dismissRule(channelId, id), onSuccess: refresh, onError: failed })
+  const forget = useMutation({ mutationFn: (id: string) => agent.forgetRule(channelId, id), onSuccess: () => { refresh(); toast.success('Forgotten') }, onError: failed })
+  return { approve, dismiss, forget }
+}
+
+/** How a bot is doing over the last month. */
+export function useBotScorecard(channelId: string | undefined) {
+  const { agent } = useServices()
+  const userId = useUserId()
+  const available = useAgentAvailable()
+  return useQuery<DeskScorecard>({ queryKey: ['agent', 'bots', userId, channelId, 'scorecard'], queryFn: () => agent.botScorecard(channelId as string), enabled: available && !!channelId, staleTime: 30_000, retry: false })
+}
+
 /** Taking a line off a bot's desk, clearing a group, and putting it back: the toast that says so can undo it. */
-export function useDeskEdits(channelId: string) {
+export function useDeskEdits(channelId: string, onRule?: () => void) {
   const { agent } = useServices()
   const qc = useQueryClient()
   const refresh = () => {
@@ -187,9 +215,10 @@ export function useDeskEdits(channelId: string) {
     refresh()
     if (r.removed === 0) return toast.info('Nothing to clear')
     toast.success(what, { action: { label: 'Undo', onClick: () => void agent.undoDesk(r.undo).then(refresh).catch((e) => toast.error('Couldn’t put it back', { description: e instanceof Error ? e.message : undefined })) } })
+    if (r.proposedRule) toast.info('This bot suggests a rule', { description: r.proposedRule.text, action: onRule ? { label: 'Review', onClick: onRule } : undefined })
   }
   const failed = (e: unknown) => toast.error('Couldn’t do that', { description: e instanceof Error ? e.message : undefined })
-  const remove = useMutation({ mutationFn: (v: { kind: DeskEntry['kind']; id: string }) => agent.removeFromDesk(channelId, v.kind, v.id), onSuccess: (r) => done(r, 'Taken off this desk'), onError: failed })
+  const remove = useMutation({ mutationFn: (v: { kind: DeskEntry['kind']; id: string; reason?: DeskReason }) => agent.removeFromDesk(channelId, v.kind, v.id, v.reason), onSuccess: (r) => done(r, 'Taken off this desk'), onError: failed })
   const clear = useMutation({ mutationFn: (group: DeskGroup) => agent.clearDesk(channelId, group), onSuccess: (r) => done(r, `Cleared ${r.removed}`), onError: failed })
   return { remove, clear }
 }
