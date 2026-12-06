@@ -1,6 +1,6 @@
 import { formatDistanceToNowStrict, parseISO } from 'date-fns'
 
-export const TRIGGER_LABELS: Record<string, string> = { chat: 'Chat', telegram: 'Telegram', whatsapp: 'WhatsApp', test: 'Test run', schedule: 'Scheduled' }
+export const TRIGGER_LABELS: Record<string, string> = { chat: 'Chat', telegram: 'Telegram', whatsapp: 'WhatsApp', test: 'Test run', schedule: 'Scheduled', delegated: 'Asked by Chittu' }
 
 export const triggerLabel = (t: string) => TRIGGER_LABELS[t] ?? t
 

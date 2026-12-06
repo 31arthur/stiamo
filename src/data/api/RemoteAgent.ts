@@ -1,4 +1,4 @@
-import type { Campaign, CampaignDetail, CampaignInput, CampaignState, LinkPreview, RapportAdvice, RapportDetail, ActionChange, ActionItem, DayReview, DayState, DeskBot, DeskChange, DeskEdit, DeskReason, DeskRule, DeskScorecard, DeskStep, DeskEntry, DeskGroup, RapportOverview, AgentApi, AgentFlow, AgentSummary, FlowCatalogNode, FlowConnections, FlowNode, FlowProgress, FlowTemplate, AvailabilityRule, ChannelRole, Conversation, ConversationSummary, ConversationTurn, DayPlan, DayPlanSchedule, DayPlanSettings, Delivery, EnvVariable, Health, WaitingProposal, InsightDigest, Insights, MailWatch, ReminderSettings, Theme, NewsSort, NewsStory, ListenStatus, AttentionEvent, AttentionItem, Sweep, UsagePage, UsageSummary, FeedbackSuggestion, Execution, ExecutionDetail, PromptPreview, SafeSenders, AgentDetail, AgentSettings, AgentStats, ReviewItem, RunDetail, RunPage, Workflow, WorkflowConfig, WorkflowRun, Channel, ChatReply, DecisionQuestion, DecisionResult, PromptPackage, PromptSettings, WhatsAppConnection } from '@/domain/ai/AgentApi'
+import type { Campaign, CampaignDetail, CampaignInput, CampaignState, LinkPreview, RapportAdvice, RapportDetail, ActionChange, ActionItem, DayReview, DayState, DeskBot, DeskChange, DeskEdit, DeskReason, DeskRule, DeskScorecard, DeskStep, DeskEntry, DeskGroup, RapportOverview, AgentApi, AgentFlow, ChittuState, AgentSummary, FlowCatalogNode, FlowConnections, FlowNode, FlowProgress, FlowTemplate, AvailabilityRule, ChannelRole, Conversation, ConversationSummary, ConversationTurn, DayPlan, DayPlanSchedule, DayPlanSettings, Delivery, EnvVariable, Health, WaitingProposal, InsightDigest, Insights, MailWatch, ReminderSettings, Theme, NewsSort, NewsStory, ListenStatus, AttentionEvent, AttentionItem, Sweep, UsagePage, UsageSummary, FeedbackSuggestion, Execution, ExecutionDetail, PromptPreview, SafeSenders, AgentDetail, AgentSettings, AgentStats, ReviewItem, RunDetail, RunPage, Workflow, WorkflowConfig, WorkflowRun, Channel, ChatReply, DecisionQuestion, DecisionResult, PromptPackage, PromptSettings, WhatsAppConnection } from '@/domain/ai/AgentApi'
 import type { WorkspaceId } from '@/domain/shared/workspace'
 import type { AiSelection, ModelInfo, ProviderId } from '@/domain/ai/types'
 import { ApiHttp } from './ApiHttp'
@@ -74,6 +74,14 @@ export class RemoteAgent implements AgentApi {
     const r = await this.http.get<Omit<RunDetail, 'stepLog'> & { steps: RunDetail['stepLog'] }>(`/v1/agent/runs/${encodeURIComponent(runId)}`)
     const { steps, ...rest } = r
     return { ...rest, steps: steps.length, stepLog: steps }
+  }
+
+  chittu() {
+    return this.http.get<ChittuState>('/v1/agent/chittu')
+  }
+
+  setChittu(change: { enabled?: boolean; off?: string[] }) {
+    return this.http.put<ChittuState>('/v1/agent/chittu', change)
   }
 
   async clearRuns(agentId: string) {

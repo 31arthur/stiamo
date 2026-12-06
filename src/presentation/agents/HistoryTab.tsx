@@ -14,6 +14,7 @@ import { Segmented } from '@/presentation/components/form'
 import { EmptyState, Section } from '@/presentation/components/layout'
 import { useUserId } from '@/presentation/data/hooks'
 import { ago, compact, formatMs, triggerLabel } from './format'
+import { RunTree } from './RunTree'
 
 const dayLabel = (iso: string) => format(parseISO(iso), 'EEEE d MMM')
 
@@ -184,6 +185,8 @@ function RunSheet({ runId, onClose }: { runId: string | null; onClose: () => voi
                 <Brain className="size-3.5" /> Thinking: {r.thinking}
               </p>
             )}
+
+            <RunTree parentId={r.parentId} team={r.children} />
 
             <Block title="Asked">
               <p className="text-sm whitespace-pre-wrap">{r.input}</p>
