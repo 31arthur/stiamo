@@ -474,7 +474,7 @@ export type DeskGroup = 'waiting' | 'walking' | 'scheduled' | 'failed'
 export interface DeskEntry {
   id: string
   group: DeskGroup
-  kind: 'proposal' | 'plan' | 'alert' | 'walking' | 'schedule' | 'delivery'
+  kind: 'proposal' | 'plan' | 'alert' | 'question' | 'walking' | 'schedule' | 'delivery'
   title: string
   why: string
   state: string
@@ -491,8 +491,8 @@ export interface DeskRule {
   id: string
   channelId: string
   text: string
-  /** note: told to the bot. mute_sender: also stops that sender's alerts. */
-  kind: 'note' | 'mute_sender'
+  /** note: told to the bot. mute_sender: also stops that sender's alerts. mute_plan: also stops that workspace's evening plan. */
+  kind: 'note' | 'mute_sender' | 'mute_plan'
   status: 'proposed' | 'approved'
   evidence: number
   sender: string | null
@@ -522,6 +522,16 @@ export interface DeskChange {
   undo: DeskStep[]
   /** A rule the bot proposes after this, to be read and approved or refused. */
   proposedRule?: DeskRule | null
+}
+
+/** What putting a line off, moving it or skipping a send did, and how to undo it. */
+export interface DeskEdit {
+  title: string
+  undo: DeskStep[]
+  /** Put off until this moment. */
+  until?: string
+  /** The day a send is skipped. */
+  day?: string
 }
 
 /** A Telegram bot as the desk lists it: what it is for, and how much it holds. */
@@ -1344,6 +1354,12 @@ export interface AgentApi {
   forgetRule(channelId: string, ruleId: string): Promise<void>
   botScorecard(channelId: string): Promise<DeskScorecard>
   undoDesk(undo: DeskStep[]): Promise<{ restored: number }>
+  /** Hides a line that waits on you until tomorrow morning; it stays open where it lives. */
+  snoozeOnDesk(channelId: string, kind: DeskEntry['kind'], id: string): Promise<DeskEdit>
+  /** Moves a waiting thing on the walking list: up to be next, or later to the end. */
+  moveOnDesk(channelId: string, id: string, where: 'up' | 'later'): Promise<DeskEdit>
+  /** Skips the next time a scheduled message goes out. */
+  skipNextSend(channelId: string, id: string): Promise<DeskEdit>
   /** Every open action item across all workspaces. */
   actionItems(workspace?: string): Promise<{ today: string; total: number; items: ActionItem[] }>
   day(): Promise<DayState>

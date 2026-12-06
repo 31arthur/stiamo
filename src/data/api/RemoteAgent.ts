@@ -1,4 +1,4 @@
-import type { Campaign, CampaignDetail, CampaignInput, CampaignState, LinkPreview, RapportAdvice, RapportDetail, ActionChange, ActionItem, DayReview, DayState, DeskBot, DeskChange, DeskReason, DeskRule, DeskScorecard, DeskStep, DeskEntry, DeskGroup, RapportOverview, AgentApi, AgentFlow, AgentSummary, FlowCatalogNode, FlowConnections, FlowNode, FlowProgress, FlowTemplate, AvailabilityRule, ChannelRole, Conversation, ConversationSummary, ConversationTurn, DayPlan, DayPlanSchedule, DayPlanSettings, Delivery, EnvVariable, Health, WaitingProposal, InsightDigest, Insights, MailWatch, ReminderSettings, Theme, NewsSort, NewsStory, ListenStatus, AttentionEvent, AttentionItem, Sweep, UsagePage, UsageSummary, FeedbackSuggestion, Execution, ExecutionDetail, PromptPreview, SafeSenders, AgentDetail, AgentSettings, AgentStats, ReviewItem, RunDetail, RunPage, Workflow, WorkflowConfig, WorkflowRun, Channel, ChatReply, DecisionQuestion, DecisionResult, PromptPackage, PromptSettings, WhatsAppConnection } from '@/domain/ai/AgentApi'
+import type { Campaign, CampaignDetail, CampaignInput, CampaignState, LinkPreview, RapportAdvice, RapportDetail, ActionChange, ActionItem, DayReview, DayState, DeskBot, DeskChange, DeskEdit, DeskReason, DeskRule, DeskScorecard, DeskStep, DeskEntry, DeskGroup, RapportOverview, AgentApi, AgentFlow, AgentSummary, FlowCatalogNode, FlowConnections, FlowNode, FlowProgress, FlowTemplate, AvailabilityRule, ChannelRole, Conversation, ConversationSummary, ConversationTurn, DayPlan, DayPlanSchedule, DayPlanSettings, Delivery, EnvVariable, Health, WaitingProposal, InsightDigest, Insights, MailWatch, ReminderSettings, Theme, NewsSort, NewsStory, ListenStatus, AttentionEvent, AttentionItem, Sweep, UsagePage, UsageSummary, FeedbackSuggestion, Execution, ExecutionDetail, PromptPreview, SafeSenders, AgentDetail, AgentSettings, AgentStats, ReviewItem, RunDetail, RunPage, Workflow, WorkflowConfig, WorkflowRun, Channel, ChatReply, DecisionQuestion, DecisionResult, PromptPackage, PromptSettings, WhatsAppConnection } from '@/domain/ai/AgentApi'
 import type { WorkspaceId } from '@/domain/shared/workspace'
 import type { AiSelection, ModelInfo, ProviderId } from '@/domain/ai/types'
 import { ApiHttp } from './ApiHttp'
@@ -238,6 +238,18 @@ export class RemoteAgent implements AgentApi {
 
   clearDesk(channelId: string, group: DeskGroup) {
     return this.http.post<DeskChange>(`/v1/agent/bots/${encodeURIComponent(channelId)}/clear`, { group })
+  }
+
+  snoozeOnDesk(channelId: string, kind: DeskEntry['kind'], id: string) {
+    return this.http.post<DeskEdit>(`/v1/agent/bots/${encodeURIComponent(channelId)}/snooze`, { kind, id })
+  }
+
+  moveOnDesk(channelId: string, id: string, where: 'up' | 'later') {
+    return this.http.post<DeskEdit>(`/v1/agent/bots/${encodeURIComponent(channelId)}/move`, { id, where })
+  }
+
+  skipNextSend(channelId: string, id: string) {
+    return this.http.post<DeskEdit>(`/v1/agent/bots/${encodeURIComponent(channelId)}/skip-next`, { id })
   }
 
   undoDesk(undo: DeskStep[]) {
