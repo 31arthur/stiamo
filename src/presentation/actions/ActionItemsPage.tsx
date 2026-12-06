@@ -1,15 +1,15 @@
-import { Fragment } from 'react'
-import { CalendarClock, MessageCircle, CalendarPlus, Check, Gavel, ListChecks, Mail, Phone, Users, X } from 'lucide-react'
+import { useMemo } from 'react'
+import { CalendarClock, MessageCircle, CalendarPlus, Check, Gavel, ListChecks, Mail, Phone, Sunrise, Users, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import type { ActionItem } from '@/domain/ai/AgentApi'
 import { WORKSPACES } from '@/domain/shared/workspace'
 import type { WorkspaceId } from '@/domain/shared/workspace'
 import { cn } from '@/lib/utils'
 import { useWorkspaceFilter } from '@/presentation/app/workspaceFilter'
+import { ItemRow } from '@/presentation/components/ItemRow'
 import { PageHeader } from '@/presentation/components/layout'
-import { WorkspaceBadge } from '@/presentation/components/workspace'
+import { useListKeys } from '@/presentation/components/listKeys'
 import { Link } from '@/presentation/routing'
 import { PlanRow, ProposalRow } from '@/presentation/needs/NeedsPage'
 import { GROUPS, useActionItems, useActOnItem, useWaiting } from './useActionItems'
@@ -39,6 +39,15 @@ export function ActionItemsPage() {
   const { items, groups, loading, error } = useActionItems()
   const { proposals, plans, total: waiting } = useWaiting()
   const total = items.length + waiting
+  const { act } = useActOnItem()
+  // The list as it is read top to bottom, so j and k walk it in the order you see it.
+  const flat = useMemo(() => GROUPS.flatMap((g) => groups[g]), [groups])
+  const keys = useListKeys(flat, {
+    d: (i) => canChange(i) && act({ ref: i.ref, action: 'complete' }),
+    t: (i) => canChange(i) && act({ ref: i.ref, action: 'move', to: 'tomorrow' }),
+    x: (i) => canChange(i) && act({ ref: i.ref, action: 'cancel' }),
+  })
+  const place = new Map(flat.map((i, n) => [i.ref, n]))
 
   return (
     <>
@@ -53,6 +62,11 @@ export function ActionItemsPage() {
           <Link to="/attention" className="font-medium text-foreground underline-offset-2 hover:underline">
             Review it one by one
           </Link>
+        </p>
+      )}
+      {flat.length > 0 && (
+        <p className="mb-4 hidden text-xs text-muted-foreground sm:block">
+          <kbd className="rounded border px-1 font-sans">j</kbd> <kbd className="rounded border px-1 font-sans">k</kbd> move · <kbd className="rounded border px-1 font-sans">d</kbd> done · <kbd className="rounded border px-1 font-sans">t</kbd> tomorrow · <kbd className="rounded border px-1 font-sans">x</kbd> drop
         </p>
       )}
       {error && (
@@ -104,7 +118,7 @@ export function ActionItemsPage() {
                 <ul className="grid divide-y overflow-hidden rounded-2xl border bg-card/80">
                   {groups[g].map((i) => (
                     <li key={i.ref}>
-                      <ItemRow item={i} />
+                      <ActionRow item={i} {...keys.rowProps(place.get(i.ref) ?? 0)} />
                     </li>
                   ))}
                 </ul>
@@ -117,52 +131,43 @@ export function ActionItemsPage() {
   )
 }
 
-function ItemRow({ item: i }: { item: ActionItem }) {
+const canChange = (i: ActionItem) => !i.fixed && i.source !== 'google' && i.kind !== 'hearing'
+
+function ActionRow({ item: i, ...rest }: { item: ActionItem } & Record<`data-${string}`, unknown> & { onMouseDown?: () => void }) {
   const { act, pending } = useActOnItem()
   const k = KIND[i.kind] ?? { label: i.kind, icon: CalendarPlus }
-  const Icon = k.icon
-  const changeable = !i.fixed && i.source !== 'google' && i.kind !== 'hearing'
   const when = [i.dayLabel ?? i.day, i.time, i.dueLabel && i.dueLabel !== i.dayLabel ? `due ${i.dueLabel}` : null].filter(Boolean).join(' · ')
+  const late = !!i.daysLate && i.daysLate > 0
+  const reason = [k.label, when, i.daysLate ? `${i.daysLate} ${i.daysLate === 1 ? 'day' : 'days'} late` : null, i.contact, i.case].filter(Boolean).join(' · ')
+  const change = canChange(i)
   return (
-    <div className="flex items-center gap-3 px-3.5 py-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-muted">
-        <Icon className="size-4" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 truncate text-sm font-medium">
-          {i.workspace in WORKSPACES && <WorkspaceBadge ws={i.workspace as WorkspaceId} />}
-          <span className="truncate">{i.title}</span>
-          {i.priority === 'urgent' || i.priority === 'high' ? <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">{i.priority}</span> : null}
-        </p>
-        <p className="truncate text-xs text-muted-foreground">
-          <Fragment>
-            {k.label}
-            {when && ` · ${when}`}
-            {i.daysLate ? ` · ${i.daysLate} ${i.daysLate === 1 ? 'day' : 'days'} late` : ''}
-            {i.contact && ` · ${i.contact}`}
-            {i.case && ` · ${i.case}`}
-          </Fragment>
-        </p>
-        {i.draft && <p className="mt-0.5 line-clamp-2 text-xs">{i.draft}</p>}
-      </div>
-      {changeable && (
-        <div className="flex shrink-0 gap-1">
-          {i.whatsapp && (
-            <Button variant="outline" size="xs" onClick={() => window.open(i.whatsapp, '_blank', 'noopener')}>
-              <MessageCircle /> Open WhatsApp
-            </Button>
-          )}
-          <Button size="xs" disabled={pending} onClick={() => act({ ref: i.ref, action: 'complete' })}>
-            <Check /> {i.whatsapp ? 'Sent' : 'Done'}
-          </Button>
-          <Button variant="outline" size="xs" disabled={pending} onClick={() => act({ ref: i.ref, action: 'move', to: 'tomorrow' })}>
-            Tomorrow
-          </Button>
-          <Button variant="ghost" size="xs" aria-label={`Cancel ${i.title}`} disabled={pending} onClick={() => act({ ref: i.ref, action: 'cancel' })}>
-            <X />
-          </Button>
-        </div>
-      )}
-    </div>
+    <ItemRow
+      {...rest}
+      active={rest['data-active'] === true}
+      icon={k.icon}
+      workspace={i.workspace in WORKSPACES ? (i.workspace as WorkspaceId) : undefined}
+      title={i.title}
+      badge={
+        i.priority === 'urgent' || i.priority === 'high' ? (
+          <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">{i.priority}</span>
+        ) : i.fixed ? (
+          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">fixed</span>
+        ) : null
+      }
+      reason={reason}
+      late={late}
+      primary={change ? { label: i.whatsapp ? 'Sent' : 'Done', icon: <Check />, disabled: pending, onSelect: () => act({ ref: i.ref, action: 'complete' }) } : undefined}
+      menu={
+        change
+          ? [
+              ...(i.whatsapp ? [{ key: 'wa', label: 'Open WhatsApp', icon: <MessageCircle />, onSelect: () => window.open(i.whatsapp, '_blank', 'noopener') }] : []),
+              { key: 'tomorrow', label: 'Tomorrow', icon: <Sunrise />, onSelect: () => act({ ref: i.ref, action: 'move', to: 'tomorrow' }) },
+              { key: 'drop', label: 'Drop it', icon: <X />, separatorBefore: true, onSelect: () => act({ ref: i.ref, action: 'cancel' }) },
+            ]
+          : []
+      }
+    >
+      {i.draft && <p className="mt-0.5 line-clamp-2 text-xs">{i.draft}</p>}
+    </ItemRow>
   )
 }
