@@ -7,13 +7,12 @@ import type { ActionItem } from '@/domain/ai/AgentApi'
 import { WORKSPACES } from '@/domain/shared/workspace'
 import type { WorkspaceId } from '@/domain/shared/workspace'
 import { cn } from '@/lib/utils'
-import { useDayPlans, useWaitingProposals } from '@/presentation/agents/useAgent'
 import { useWorkspaceFilter } from '@/presentation/app/workspaceFilter'
 import { PageHeader } from '@/presentation/components/layout'
 import { WorkspaceBadge } from '@/presentation/components/workspace'
 import { Link } from '@/presentation/routing'
 import { PlanRow, ProposalRow } from '@/presentation/needs/NeedsPage'
-import { GROUPS, useActionItems, useActOnItem } from './useActionItems'
+import { GROUPS, useActionItems, useActOnItem, useWaiting } from './useActionItems'
 import type { Group } from './useActionItems'
 
 const META: Record<Group, { title: string; hint: string; tone: string }> = {
@@ -38,9 +37,7 @@ const KIND: Record<string, { label: string; icon: LucideIcon }> = {
 export function ActionItemsPage() {
   const { scope } = useWorkspaceFilter()
   const { items, groups, loading, error } = useActionItems()
-  const proposals = useWaitingProposals().data ?? []
-  const plans = (useDayPlans().data?.plans ?? []).filter((p) => p.status === 'proposed')
-  const waiting = proposals.length + plans.length
+  const { proposals, plans, total: waiting } = useWaiting()
   const total = items.length + waiting
 
   return (

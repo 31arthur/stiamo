@@ -1,10 +1,12 @@
 import { motion } from 'motion/react'
-import { CalendarDays, LayoutDashboard, Plus, Sun } from 'lucide-react'
+import { CalendarDays, Inbox, LayoutDashboard, Plus, Sun } from 'lucide-react'
 import { NavLink } from '@/presentation/routing'
 import { ActionMenu } from '@/presentation/components/ActionMenu'
 import { cn } from '@/lib/utils'
+import { useActionCount } from '@/presentation/actions/useActionItems'
 import { useAttention } from '@/presentation/app/attention'
 import { useEditor } from '@/presentation/app/create'
+import { useServices } from '@/presentation/app/services'
 import { usePages } from '@/presentation/app/pages'
 import { useWorkspaceFilter } from '@/presentation/app/workspaceFilter'
 import { KIND_META } from '@/presentation/components/kinds'
@@ -15,6 +17,8 @@ import { CREATE_MENU } from './createMenu'
 export function MobileTabBar() {
   const { open } = useEditor()
   const attention = useAttention()
+  const actions = useActionCount()
+  const { backend } = useServices()
   const { scope } = useWorkspaceFilter()
   const { enabled } = usePages()
   // The last tab belongs to the workspace you are in.
@@ -30,7 +34,10 @@ export function MobileTabBar() {
     { to: '/today', label: 'Today', icon: Sun, badge: 0 },
     { to: '/calendar', label: 'Calendar', icon: CalendarDays, badge: 0 },
     null,
-    { to: '/tasks', label: 'Tasks', icon: KIND_META.task.icon, badge: attention.overdueTasks.length + attention.dueFollowUps.length },
+    // The one list of everything to do (the same one Chittu walks through) when there is a backend; the tasks and calls themselves otherwise.
+    backend === 'api'
+      ? { to: '/actions', label: 'To do', icon: Inbox, badge: actions.total }
+      : { to: '/tasks', label: 'Tasks', icon: KIND_META.task.icon, badge: attention.overdueTasks.length + attention.dueFollowUps.length },
     own,
   ].filter((item) => item === null || enabled(scope, item.to.slice(1)))
 
