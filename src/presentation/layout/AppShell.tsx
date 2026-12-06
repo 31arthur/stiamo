@@ -26,6 +26,7 @@ import { WorkspaceDot } from '@/presentation/components/workspace'
 import { useSync } from '@/presentation/data/live'
 import { easeOutExpo, spring } from '@/presentation/motion/presets'
 import { AccountCard, SyncBanner } from './AccountCard'
+import { AskChittu } from './AskChittu'
 import { CommandPalette } from './CommandPalette'
 import { MobileTabBar } from './MobileTabBar'
 import { PlaceTabs } from './PlaceTabs'
@@ -134,6 +135,7 @@ export function AppShell() {
             transition={{ duration: 0.4, ease: easeOutExpo }}
             className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-5 px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:gap-6 sm:px-8 sm:pt-6 lg:pb-8"
           >
+            {section !== 'assistant' && <AskChittu />}
             <PlaceTabs section={section} />
             <SyncBanner />
             <SyncGate>

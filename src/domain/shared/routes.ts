@@ -24,7 +24,8 @@ const SHARED = ['actions', 'needs', 'rapport', 'campaigns', 'today', 'insights',
 export const SECTIONS = [...Object.keys(HOME), ...SHARED]
 
 /** Where a workspace opens: the overview for "all", otherwise the day. */
-export const landingOf = (scope: WorkspaceScope) => (scope === 'all' ? 'overview' : 'actions')
+/** Where a workspace opens: the Day, in every one. */
+export const landingOf = (_scope: WorkspaceScope) => 'today'
 
 const split = (pathname: string) => {
   const segs = pathname.split('/').filter(Boolean)

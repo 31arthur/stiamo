@@ -43,6 +43,8 @@ export interface BriefingItem {
   tries?: number
   due?: string
   link?: string
+  /** Which of Chittu's team it is from (Calendar, Doer, Inbox, People), in a plan made from their briefs. */
+  by?: string
 }
 
 export type BriefingKind = 'fixed' | 'prepare' | 'calls' | 'work' | 'push' | 'attention' | 'later'
@@ -62,6 +64,8 @@ export interface BriefingHit {
   sections: BriefingSection[]
   /** What is free that day, after everything fixed. */
   free: { from: string; to: string; minutes: number }[]
+  /** Whose brief could not be read, when the plan was made without it. */
+  missing?: { source: string; why: string }[]
 }
 
 /** Something an agent suggests adding or changing. Nothing is saved until it is approved. */

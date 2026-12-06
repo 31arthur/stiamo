@@ -207,7 +207,7 @@ function Avatar() {
   )
 }
 
-function TurnView({ turn }: { turn: ConversationTurn }) {
+export function TurnView({ turn }: { turn: ConversationTurn }) {
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4">
       <Question>{turn.question}</Question>

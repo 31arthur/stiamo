@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentSummary, TeamMember } from '@/domain/ai/AgentApi'
-import { offAfter, ranTogether, splitAgents } from './team'
+import { holdingBy, offAfter, ranTogether, splitAgents } from './team'
 
 const agent = (id: string): AgentSummary => ({ id, kind: 'chat', name: id, description: '', suggestions: [], selection: null, selectionInherited: false, customPrompt: false, workspaces: [] })
 const member = (agentId: string, on = true): TeamMember => ({ tool: `ask_${agentId}`, agentId, name: agentId, about: '', on })
@@ -43,5 +43,12 @@ describe('ranTogether', () => {
     expect(ranTogether([at('00', 1000), at('05', 1000)])).toBe(false)
     expect(ranTogether([at('00', 1000)])).toBe(false)
     expect(ranTogether([])).toBe(false)
+  })
+})
+
+describe('holdingBy', () => {
+  it('counts the cards each agent made that are waiting', () => {
+    expect(holdingBy([{ agentId: 'doer' }, { agentId: 'doer' }, { agentId: 'cases' }])).toEqual({ doer: 2, cases: 1 })
+    expect(holdingBy([])).toEqual({})
   })
 })

@@ -15,6 +15,7 @@ import { useEditor } from '@/presentation/app/create'
 import { DateInput, TimeInput } from '@/presentation/components/form'
 import { useToday } from '@/presentation/data/hooks'
 import { useIsCompact } from '@/presentation/layout/useMediaQuery'
+import { attribution } from './attribution'
 import { moveOptions } from './moveOptions'
 import { movedNote } from './liveItem'
 import { useBriefingActions } from './useBriefingActions'
@@ -54,6 +55,7 @@ export function BriefingCard({ card, className }: { card: BriefingHit; className
         </p>
         <h3 className="font-display text-2xl leading-snug tracking-tight sm:text-[1.7rem]">{card.headline}</h3>
         {card.summary && <p className="max-w-prose text-sm text-muted-foreground">{card.summary}</p>}
+        <Sources card={card} />
       </header>
 
       <div className="grid gap-5 p-3 sm:p-4">
@@ -80,6 +82,7 @@ export function BriefingCard({ card, className }: { card: BriefingHit; className
               {notes.map((n, i) => (
                 <p key={i} className="rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
                   {n.note}
+                  {n.by && <span className="ml-1.5 text-xs font-medium text-foreground/60">· {n.by}</span>}
                 </p>
               ))}
               {(s.kind === 'work' || s.kind === 'calls') && (
@@ -106,6 +109,26 @@ export function BriefingCard({ card, className }: { card: BriefingHit; className
 
       <MoveDialog item={moving} initial={card.date} onClose={() => setMoving(null)} onMove={(date, start) => (movable ? actions.move(movable.type, movable.id, date, start) : Promise.resolve())} />
     </motion.article>
+  )
+}
+
+/** Who each part of a plan from briefs is from, and whose brief could not be read. Nothing for a plan that doesn't say. */
+function Sources({ card }: { card: BriefingHit }) {
+  const from = attribution(card)
+  if (from.length === 0 && !card.missing?.length) return null
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
+      {from.map((a) => (
+        <span key={a.source} className="rounded-full bg-background px-2 py-0.5 font-medium shadow-[0_0_0_1px_var(--border)]">
+          {a.source} <span className="tabular-nums text-muted-foreground">{a.count}</span>
+        </span>
+      ))}
+      {card.missing?.map((m) => (
+        <span key={m.source} title={m.why} className="rounded-full bg-warning/15 px-2 py-0.5 font-medium text-warning">
+          Didn’t see {m.source}
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -151,6 +174,7 @@ function ItemTile({ item, day, stripe, actions, onMove, onOpen }: { item: Briefi
             {urgent && <Pill className="bg-destructive/10 text-destructive capitalize">{item.priority}</Pill>}
             {item.type === 'followUp' && item.contact && <CallLink contact={item.contact} channel={(['call', 'message', 'email', 'visit'] as const).find((c) => c === item.channel) ?? 'call'} />}
             {item.place && <Pill>{item.place}</Pill>}
+            {item.by && <Pill className="bg-background shadow-[0_0_0_1px_var(--border)]">{item.by}</Pill>}
             {!!item.tries && <Pill className="bg-warning/15 text-warning">Tried {item.tries}×</Pill>}
             {!!item.minutes && <Pill>{item.minutes} min</Pill>}
           </span>
