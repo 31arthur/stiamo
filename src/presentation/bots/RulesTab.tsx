@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BellOff, Check, Trash2, X } from 'lucide-react'
+import { BellOff, CalendarOff, Check, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
@@ -15,6 +15,7 @@ function Proposed({ rule, onApprove, onDismiss, busy }: { rule: DeskRule; onAppr
       <p className="text-xs text-muted-foreground">
         {rule.evidence > 1 ? `Proposed because you took off ${rule.evidence} like this.` : 'Proposed because you said never.'}
         {rule.kind === 'mute_sender' && rule.sender ? ` It also stops mail alerts about ${rule.sender}.` : ''}
+        {rule.kind === 'mute_plan' ? ' It also stops the evening plan for this workspace.' : ''}
       </p>
       <div className="flex gap-2">
         <Button size="xs" disabled={busy || !text.trim()} onClick={() => onApprove(text)}>
@@ -56,6 +57,7 @@ export function RulesTab({ channelId }: { channelId: string }) {
             {taught.map((r) => (
               <li key={r.id} className="flex items-center gap-3 px-4 py-3 text-sm">
                 {r.kind === 'mute_sender' && <BellOff className="size-4 shrink-0 text-muted-foreground" aria-label="Stops alerts" />}
+                {r.kind === 'mute_plan' && <CalendarOff className="size-4 shrink-0 text-muted-foreground" aria-label="Stops the evening plan" />}
                 <span className="min-w-0 flex-1">{r.text}</span>
                 <Button variant="ghost" size="icon-xs" aria-label="Forget this rule" disabled={busy} onClick={() => forget.mutate(r.id)}>
                   <Trash2 />

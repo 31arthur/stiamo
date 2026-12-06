@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/presentation/notifications/toast'
-import type { DeskChange, DeskEntry, DeskGroup, DeskReason, DeskRule, DeskScorecard, Delivery, Health, MailWatch, WaitingProposal, Theme, EnvVariable, ReminderSettings, DayPlan, DayPlanSchedule, DayPlanSettings, NewsSort, NewsStory, ListenStatus, AttentionItem, Sweep, UsagePage, UsageSummary, AgentApi, Execution, ExecutionDetail, AgentDetail, AgentSettings, AgentStats, AgentSummary, Channel, ReviewItem, Workflow } from '@/domain/ai/AgentApi'
+import type { DeskChange, DeskEdit, DeskEntry, DeskGroup, DeskReason, DeskRule, DeskScorecard, Delivery, Health, MailWatch, WaitingProposal, Theme, EnvVariable, ReminderSettings, DayPlan, DayPlanSchedule, DayPlanSettings, NewsSort, NewsStory, ListenStatus, AttentionItem, Sweep, UsagePage, UsageSummary, AgentApi, Execution, ExecutionDetail, AgentDetail, AgentSettings, AgentStats, AgentSummary, Channel, ReviewItem, Workflow } from '@/domain/ai/AgentApi'
 import { PROVIDER_IDS } from '@/domain/ai/types'
 import type { ModelInfo, ProviderId } from '@/domain/ai/types'
 import { useServices } from '@/presentation/app/services'
@@ -218,9 +218,16 @@ export function useDeskEdits(channelId: string, onRule?: () => void) {
     if (r.proposedRule) toast.info('This bot suggests a rule', { description: r.proposedRule.text, action: onRule ? { label: 'Review', onClick: onRule } : undefined })
   }
   const failed = (e: unknown) => toast.error('Couldn’t do that', { description: e instanceof Error ? e.message : undefined })
+  const edited = (r: DeskEdit, what: string) => {
+    refresh()
+    toast.success(what, { description: r.title, action: { label: 'Undo', onClick: () => void agent.undoDesk(r.undo).then(refresh).catch((e) => toast.error('Couldn’t put it back', { description: e instanceof Error ? e.message : undefined })) } })
+  }
+  const snooze = useMutation({ mutationFn: (v: { kind: DeskEntry['kind']; id: string }) => agent.snoozeOnDesk(channelId, v.kind, v.id), onSuccess: (r) => edited(r, 'Back tomorrow morning'), onError: failed })
+  const move = useMutation({ mutationFn: (v: { id: string; where: 'up' | 'later' }) => agent.moveOnDesk(channelId, v.id, v.where), onSuccess: (r, v) => edited(r, v.where === 'up' ? 'Moved up: it is next' : 'Moved to the end'), onError: failed })
+  const skip = useMutation({ mutationFn: (id: string) => agent.skipNextSend(channelId, id), onSuccess: (r) => edited(r, 'Skipping the next one'), onError: failed })
   const remove = useMutation({ mutationFn: (v: { kind: DeskEntry['kind']; id: string; reason?: DeskReason }) => agent.removeFromDesk(channelId, v.kind, v.id, v.reason), onSuccess: (r) => done(r, 'Taken off this desk'), onError: failed })
   const clear = useMutation({ mutationFn: (group: DeskGroup) => agent.clearDesk(channelId, group), onSuccess: (r) => done(r, `Cleared ${r.removed}`), onError: failed })
-  return { remove, clear }
+  return { remove, clear, snooze, move, skip }
 }
 
 /** Every connection the app depends on, and whether it works. Looked at again every five minutes (and when asked). */

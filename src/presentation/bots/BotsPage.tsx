@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { AlertTriangle, Bot, CalendarClock, Clock, Eraser, ListChecks, Mail, MessageCircle, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { AlertTriangle, ArrowDown, ArrowUp, Bot, CalendarClock, CircleHelp, Clock, Eraser, ListChecks, Mail, MessageCircle, Moon, SkipForward, Trash2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -27,6 +28,7 @@ const KIND: Record<DeskEntry['kind'], { label: string; icon: LucideIcon }> = {
   proposal: { label: 'Question', icon: MessageCircle },
   plan: { label: 'Plan', icon: CalendarClock },
   alert: { label: 'Mail alert', icon: Mail },
+  question: { label: 'Question about your time', icon: CircleHelp },
   walking: { label: 'On the list', icon: ListChecks },
   schedule: { label: 'Scheduled', icon: Clock },
   delivery: { label: 'Not delivered', icon: AlertTriangle },
@@ -61,7 +63,10 @@ function BotButton({ bot, selected, onSelect }: { bot: DeskBot; selected: boolea
 /** What can be taken off a desk: what waits on you and the walking list. Schedules and failures are not lines to remove (failures are cleared as a group). */
 const removable = (e: DeskEntry) => e.group === 'waiting' || e.group === 'walking'
 
-function Line({ e, onRemove, rowProps, active }: { e: DeskEntry; onRemove?: () => void; rowProps: object; active: boolean }) {
+/** What can be put off until tomorrow: the lines that ask something of you. */
+const snoozable = (e: DeskEntry) => e.group === 'waiting'
+
+function Line({ e, menu, rowProps, active }: { e: DeskEntry; menu: { label: string; icon: ReactNode; onSelect: () => void }[]; rowProps: object; active: boolean }) {
   const kind = KIND[e.kind]
   const ws = e.workspace && isScope(e.workspace) && e.workspace !== 'all' ? (e.workspace as WorkspaceId) : undefined
   const parts = [e.state, e.source, e.since ? ago(e.since) : ''].filter(Boolean)
@@ -74,7 +79,7 @@ function Line({ e, onRemove, rowProps, active }: { e: DeskEntry; onRemove?: () =
       title={e.title}
       late={e.group === 'failed'}
       reason={[e.why, parts.join(' · ')].filter(Boolean).join(' — ')}
-      menu={onRemove ? [{ label: 'Take off this desk', icon: <Trash2 />, onSelect: onRemove }] : []}
+      menu={menu}
     />
   )
 }
@@ -112,7 +117,7 @@ function WhyBar({ entry, onChoose, onCancel }: { entry: DeskEntry; onChoose: (re
 
 function Queue({ id, onRule }: { id: string; onRule: () => void }) {
   const { data, isLoading, error } = useBotDesk(id)
-  const { remove, clear } = useDeskEdits(id, onRule)
+  const { remove, clear, snooze, move, skip } = useDeskEdits(id, onRule)
   const [asking, setAsking] = useState<DeskEntry | null>(null)
   const lines = GROUPS.flatMap((g) => data?.groups[g.id] ?? [])
   const flat = lines.filter(removable)
@@ -155,7 +160,18 @@ function Queue({ id, onRule }: { id: string; onRule: () => void }) {
               <div className="grid divide-y">
                 {rows.map((e) => {
                   const i = flat.indexOf(e)
-                  return <Line key={`${e.kind}:${e.id}`} e={e} onRemove={removable(e) ? () => setAsking(e) : undefined} rowProps={i >= 0 ? keys.rowProps(i) : {}} active={i >= 0 && i === keys.active} />
+                  const menu = [
+                    ...(snoozable(e) ? [{ label: 'Hide until tomorrow', icon: <Moon />, onSelect: () => snooze.mutate({ kind: e.kind, id: e.id }) }] : []),
+                    ...(e.group === 'walking' && e.state !== 'showing now'
+                      ? [
+                          { label: 'Move up: next', icon: <ArrowUp />, onSelect: () => move.mutate({ id: e.id, where: 'up' as const }) },
+                          { label: 'Move to the end', icon: <ArrowDown />, onSelect: () => move.mutate({ id: e.id, where: 'later' as const }) },
+                        ]
+                      : []),
+                    ...(e.group === 'scheduled' && e.state !== 'skipping the next one' ? [{ label: 'Skip the next one', icon: <SkipForward />, onSelect: () => skip.mutate(e.id) }] : []),
+                    ...(removable(e) ? [{ label: 'Take off this desk', icon: <Trash2 />, onSelect: () => setAsking(e) }] : []),
+                  ]
+                  return <Line key={`${e.kind}:${e.id}`} e={e} menu={menu} rowProps={i >= 0 ? keys.rowProps(i) : {}} active={i >= 0 && i === keys.active} />
                 })}
               </div>
             )}
@@ -196,7 +212,7 @@ function Desk({ bot }: { bot: DeskBot }) {
 
 /**
  * One desk per Telegram bot: what it is holding for you right now, from every place it lives (proposals, plans, mail alerts, Chittu's list, what it
- * will send by itself, what failed). Lines can be taken off and groups cleared, always with an undo; teaching the bot why comes next.
+ * will send by itself, what failed). Lines can be taken off, put off until tomorrow, moved up the list, or a send skipped, and groups cleared, always with an undo; taking a line off asks why, and that teaches the bot.
  */
 export function BotsPage() {
   const { data: bots, isLoading, error } = useBots()
